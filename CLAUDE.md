@@ -576,6 +576,17 @@ reusing it only on an exact match and otherwise discarding it (`mdaZarrData[laye
 creating a fresh one — the layer-shape-validation cache invalidation is what
 then makes the display path above rebuild the napari layer too, on the first
 frame of the new acquisition. Tests: `tests/test_preinit_mda_zarr_reset.py`.
+**A matching shape is not enough either**: a same-shaped store from the previous
+MDA still holds its frames, and a same-shaped layer may still display the old
+store while frames go to a new one -- the "live view shows the previous MDA" bug.
+`_create_mda_zarr` records the `_mdaModeParamsGeneration` per layer
+(`_mda_zarr_store_generation`); `_discard_mismatched_mda_zarr` also drops a store
+from an older generation, and `_layer_matches_plan(..., store=)` requires
+`layer.data is store`. `_build_mda_layer` re-points an existing layer only
+when its shape and dtype are identical; any other shape (a new XY frame size,
+more steps on an axis) removes and re-adds it -- a same-ndim re-point to another
+shape kept showing the previous MDA in practice. Tests:
+`tests/test_repeated_mda_fresh_store.py`, `tests/test_mda_layer_build.py`.
 Both reuse sites (`_preinit_mda_zarr` and the display path's layer-creation branch) now
 go through `_discard_mismatched_mda_zarr(shared_data, layer, expected_shape, dtype)`. The
 display branch used to reuse *any* existing store: after the user closed the `MDA`

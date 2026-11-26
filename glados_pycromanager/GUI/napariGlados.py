@@ -262,21 +262,41 @@ def _create_mda_zarr(shared_data, layer_name, shape, h, w, dtype):
         overwrite=True,
     )
     shared_data.mdaZarrData[layer_name] = array
+    _store_generations(shared_data)[layer_name] = getattr(
+        shared_data, '_mdaModeParamsGeneration', None)
     shared_data.allMDAslicesRendered = set()
     logging.debug('_create_mda_zarr: layer=%s shape=%s dtype=%s',
                   layer_name, shape + [h, w], np.dtype(dtype))
     return array
 
 
+def _store_generations(shared_data):
+    """Per-layer `_mdaModeParamsGeneration` each multiDstack store was created for."""
+    gens = getattr(shared_data, '_mda_zarr_store_generation', None)
+    if not isinstance(gens, dict):
+        gens = {}
+        shared_data._mda_zarr_store_generation = gens
+    return gens
+
+
 def _discard_mismatched_mda_zarr(shared_data, layer_name, expected_shape, dtype):
-    """Drop `layer_name`'s store unless it has exactly this shape and dtype.
+    """Drop `layer_name`'s store unless it has exactly this shape and dtype
+    *and* was created for the current acquisition plan.
+
+    A same-shaped store left over from a previous MDA still holds that MDA's
+    frames; reusing it showed the old acquisition until every slice had been
+    overwritten. Each assignment of `_mdaModeParams` (every Acquire) bumps the
+    generation, so a store is reused only within one acquisition.
 
     Returns True if a store was discarded. A missing store is left alone.
     """
     existing = shared_data.mdaZarrData.get(layer_name)
     if existing is None:
         return False
-    if tuple(existing.shape) == tuple(expected_shape) and existing.dtype == np.dtype(dtype):
+    current_gen = getattr(shared_data, '_mdaModeParamsGeneration', None)
+    same_plan = _store_generations(shared_data).get(layer_name, current_gen) == current_gen
+    if (same_plan and tuple(existing.shape) == tuple(expected_shape)
+            and existing.dtype == np.dtype(dtype)):
         return False
     logging.info('Stale multiDstack store for %r: shape=%s dtype=%s, expected shape=%s '
                  'dtype=%s; recreating', layer_name, existing.shape, existing.dtype,
@@ -724,9 +744,25 @@ def _slice_index_for_axes(shared_data, axes):
                  for dim_id in range(len(n_entries_in_dims)))
 
 
-def _layer_matches_plan(layer, n_entries_in_dims, frame_shape, dtype):
-    """True if `layer` can hold this plan's stack of `frame_shape` frames as is."""
+#: Sentinel: no store for this plan yet, so no existing layer can match it.
+_NO_STORE = object()
+
+
+def _current_store(shared_data, layer_name):
+    store = shared_data.mdaZarrData.get(layer_name)
+    return _NO_STORE if store is None else store
+
+
+def _layer_matches_plan(layer, n_entries_in_dims, frame_shape, dtype, store=None):
+    """True if `layer` can hold this plan's stack of `frame_shape` frames as is.
+
+    With `store` given, the layer must also display that very store: a layer
+    left over from a previous MDA has the right shape but still shows the old
+    store, while this acquisition writes into a new one.
+    """
     data = layer.data
+    if store is not None and data is not store:
+        return False
     expected = tuple(int(n) for n in n_entries_in_dims) + tuple(int(v) for v in frame_shape)
     return (tuple(int(v) for v in data.shape) == expected
             and np.dtype(data.dtype) == np.dtype(dtype))
@@ -777,14 +813,24 @@ def _build_mda_layer(shared_data, viewer, layer_name, colormap, frame_shape, dty
         _wait_for_zarr_writer_progress(shared_data)
     store = shared_data.mdaZarrData[layer_name]
 
-    if old_layer is not None and old_layer.ndim == len(expected):
+    # Re-point only a layer of exactly this shape and dtype. A layer re-pointed
+    # at a store of another shape (a different XY frame size, or another number
+    # of steps along an axis) kept showing the previous MDA: napari 0.7 does not
+    # reliably rebuild the slice/texture for a same-ndim, different-shape data
+    # swap. Replacing the layer is ~2 s of napari work, paid only when the
+    # shape actually changed.
+    if (old_layer is not None
+            and tuple(int(v) for v in old_layer.data.shape) == expected
+            and np.dtype(old_layer.data.dtype) == np.dtype(dtype)):
         logging.info('Re-pointing layer %r at a new %s store', layer_name, expected)
-        old_layer.data = store
+        if old_layer.data is not store:
+            old_layer.data = store
+        old_layer.refresh()
         layer = old_layer
     else:
         if old_layer is not None:
-            logging.info('Replacing layer %r: %d dims, the plan needs %d',
-                         layer_name, old_layer.ndim, len(expected))
+            logging.info('Replacing layer %r: shape %s, the plan needs %s',
+                         layer_name, tuple(old_layer.data.shape), expected)
             viewer.layers.remove(old_layer)
         layer = viewer.add_image(store, colormap=colormap, name=layer_name)
         _apply_pixel_scale(layer, shared_data)
@@ -822,7 +868,11 @@ def _prepare_mda_layer_for_frame(shared_data, viewer, layer_name, colormap, imag
         if _layer_shape_already_validated(shared_data, layer_name, layer):
             return
         _dims, n_entries_in_dims, _unique = _get_cached_dimensions(shared_data)
-        if _layer_matches_plan(layer, n_entries_in_dims, image.shape[-2:], image.dtype):
+        _discard_mismatched_mda_zarr(shared_data, layer_name,
+                                     tuple(n_entries_in_dims) + tuple(image.shape[-2:]),
+                                     image.dtype)
+        if _layer_matches_plan(layer, n_entries_in_dims, image.shape[-2:], image.dtype,
+                               store=_current_store(shared_data, layer_name)):
             _mark_layer_shape_validated(shared_data, layer_name, layer)
             return
         logging.info('Layer %r no longer matches the acquisition plan; rebuilding it',
@@ -878,7 +928,10 @@ def _precreate_mda_layer(shared_data, layer_name, colormap='gray'):
             if found:
                 _dims, n_entries, _unique = _get_cached_dimensions(shared_data)
                 layer = viewer.layers[found[0]]
-                if _layer_matches_plan(layer, n_entries, (h, w), dtype):
+                _discard_mismatched_mda_zarr(shared_data, layer_name,
+                                             tuple(n_entries) + (h, w), dtype)
+                if _layer_matches_plan(layer, n_entries, (h, w), dtype,
+                                       store=_current_store(shared_data, layer_name)):
                     return
             _build_mda_layer(shared_data, viewer, layer_name, colormap, (h, w), dtype)
             # Not marked validated: if the camera's real frames differ (a
