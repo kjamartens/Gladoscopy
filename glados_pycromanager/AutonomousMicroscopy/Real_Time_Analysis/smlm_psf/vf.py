@@ -50,7 +50,9 @@ N_ABERR = len(VF_ORDERS)
 
 #: ROI size -> pupil sampling. vectorfit's chirp-z needs ROI + Npupil - 1 to be a power of
 #: two or three times one (cpp/VectorFitter/compute_gpu/czt_plan.inl; Vermeer's table).
-ROI_NPUPIL = {5: 44, 7: 42, 9: 40, 13: 52, 15: 50, 17: 48, 21: 44, 27: 38}
+#: (27 uses 70, not the 38 of Vermeer's table: with 38 a spot 800 nm out of focus was 11 % off
+#: a converged 102-sample reference; with 70, ~1 %, like 13 px with 52.)
+ROI_NPUPIL = {5: 44, 7: 42, 9: 40, 13: 52, 15: 50, 17: 48, 21: 44, 27: 70}
 
 #: Delta log-likelihood credited to a spot whose two starts both converged on the same
 #: side of focus (no fit exists on the other side to compare against).
@@ -107,11 +109,24 @@ class FitSetup:
     tol: float = 1e-6
     #: Worker threads in vectorfit's CPU estimator; 0 = all cores.
     n_threads: int = 0
+    #: Pupil samples; None = :data:`ROI_NPUPIL`. ROI + n_pupil - 1 must be 2^n or 3 * 2^n.
+    n_pupil: int | None = None
 
     def __post_init__(self):
         if self.roi_size not in ROI_NPUPIL:
             raise ValueError(f'ROI size {self.roi_size} is not supported by vectorfit; '
                              f'use one of {sorted(ROI_NPUPIL)}')
+        if self.n_pupil is not None:
+            m = self.roi_size + self.n_pupil - 1
+            while m % 2 == 0:
+                m //= 2
+            if m not in (1, 3):
+                raise ValueError(f'ROI {self.roi_size} + n_pupil {self.n_pupil} - 1 must be '
+                                 'a power of two or three times one')
+
+    @property
+    def pupil_samples(self) -> int:
+        return self.n_pupil or ROI_NPUPIL[self.roi_size]
 
 
 def make_params(setup: FitSetup, n_iter: int | None = None):
@@ -135,7 +150,7 @@ def make_params(setup: FitSetup, n_iter: int | None = None):
     p.SamplingDistanceY = float(o.pixel_size_nm)
     p.Mx = int(setup.roi_size)
     p.My = int(setup.roi_size)
-    p.NPupil = ROI_NPUPIL[setup.roi_size]
+    p.NPupil = setup.pupil_samples
     p.ZRange = [-800.0, 800.0]          # bead z-stacks only
     p.Mz = 1
     p.K = 1
@@ -341,6 +356,7 @@ def psf_stack(setup: FitSetup, coefs_nm, z_grid) -> np.ndarray:
     z_grid = np.asarray(z_grid, dtype=np.float64)
     o = setup.optics
     key = (tuple(np.round(np.asarray(coefs_nm, float), 6)), tuple(z_grid), setup.roi_size,
+           setup.pupil_samples,
            o.na, o.wavelength_nm, o.n_med, o.n_cov, o.n_imm, o.nominal_immersion(),
            o.pixel_size_nm)
     stack = _STACK_CACHE.get(key)

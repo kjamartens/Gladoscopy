@@ -27,6 +27,10 @@ Use the same sample type, objective, emission filter and camera settings you wil
 - Record it quickly. Drift during the sweep ends up in the calibration.
 - The stage z of every frame is read from the saved metadata, which works for NDTiff and OME-TIFF.
   For a plain TIFF, give it on the command line (see below).
+- **Beads work too**, and are quicker: one frame per z step (e.g. 50 nm steps) is enough. A bead
+  is not a point, though. Its size widens and lengthens the focus, and a point model would then
+  place every in-focus bead ~300 nm out of focus. The script therefore fits the bead diameter
+  by default and divides it out, so the stored PSF is still that of a point emitter.
 
 ## 2. Estimate the aberrations
 
@@ -52,11 +56,17 @@ Optional settings:
 | `--threshold` | Detection threshold, in photons per pixel above background |
 | `--max-spots` | How many spots are fitted (1500 by default). More spots give a better estimate but take longer |
 | `--modes` | Which Zernike modes are fitted. The default is astigmatism, coma and spherical aberration. Defocus is never fitted, because it cannot be told apart from z |
+| `--bead-diameter-nm` | `fit` (default), a number to hold the diameter fixed, or `0` for point emitters such as DNA-PAINT. A fitted diameter is an *effective* blur: it also absorbs stage vibration or drift during the exposure, so it can come out larger than the nominal bead size |
 
-A run takes several minutes. It writes `sweep_psf.json` and `sweep_psf_report.png`. Check the
-report:
+A run takes a few minutes (2.5 min for ~1000 bead spots on a laptop). It writes `sweep_psf.json`
+and `sweep_psf_report.png`. Check the report:
 
-- **Zernike coefficients** in nm RMS.
+- **Zernike coefficients** in nm RMS and in mλ RMS (thousandths of the emission wavelength).
+  The total is in the title. Below the Maréchal criterion, ~72 mλ RMS, the system counts as
+  diffraction-limited.
+- **Model fit** (printed, and stored in the JSON's `stats`): the deviance per pixel, which is ~1
+  when the model fits to shot noise. Bright beads show a little more, because a small model error
+  is already visible at thousands of photons.
 - **Fitted vs stage z:** this should be a straight line. Its slope is close to ±1, and the sign
   depends only on your stage's direction. A large residual means drift, too few spots, or wrong
   optics settings.

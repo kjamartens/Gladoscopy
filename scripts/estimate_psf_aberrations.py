@@ -11,6 +11,9 @@ per step (Glados MDA: z outer, time inner). Then::
 Stage z per frame is read from Micro-Manager / OME metadata; for a plain TIFF give it with
 ``--z-start-nm -1000 --z-step-nm 100 --frames-per-step 150`` or ``--z-csv z.csv``.
 
+Beads are fine (one frame per step is enough): their size is fitted by default and divided
+out (``--bead-diameter-nm``), so the stored PSF is that of a point emitter.
+
 Writes ``<movie>_psf.json`` (load it in the "SMLM z focus lock" RT node via ``psfFile``)
 and ``<movie>_psf_report.png``. All PSF modelling is done by ``vectorfit_py``; see
 ``glados_pycromanager/AutonomousMicroscopy/Real_Time_Analysis/smlm_psf/``. Typical runtime
@@ -24,11 +27,22 @@ import sys
 import time
 from pathlib import Path
 
+import numpy as np
+
 if __package__ in (None, ''):                            # run as a file, not with -m
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from glados_pycromanager.AutonomousMicroscopy.Real_Time_Analysis.smlm_psf import (  # noqa: E402
     aberration_retrieval, movie_io, psf_file, zernike)
+
+
+def _bead_arg(text: str):
+    if text.strip().lower() in ('fit', 'auto'):
+        return None
+    value = float(text)
+    if value < 0:
+        raise argparse.ArgumentTypeError('the bead diameter cannot be negative')
+    return value
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -67,6 +81,9 @@ def build_parser() -> argparse.ArgumentParser:
                    help='Zernike (n,m) modes to fit, from 2,-2 2,0 2,2 3,-1 3,1 4,0')
     g.add_argument('--z-range-nm', type=float, default=1000.0, help='fitted z range: +-this')
     g.add_argument('--threads', type=int, default=0, help='vectorfit CPU threads (0 = all)')
+    g.add_argument('--bead-diameter-nm', default='fit', type=_bead_arg,
+                   help="emitter diameter: 'fit' (default; also absorbs other constant blur), "
+                        'a number to hold it fixed, or 0 for point emitters (DNA-PAINT)')
     g.add_argument('--seed', type=int, default=0)
     p.add_argument('--no-report', action='store_true', help='skip the PNG report')
     return p
@@ -86,7 +103,7 @@ def main(argv=None) -> int:
         max_spots_per_frame=args.max_spots_per_frame, frame_stride=args.frame_stride,
         n_outer=args.outer_iters, fitted_orders=zernike.parse_orders(args.modes),
         z_range_nm=(-abs(args.z_range_nm), abs(args.z_range_nm)), n_threads=args.threads,
-        seed=args.seed)
+        bead_diameter_nm=args.bead_diameter_nm, seed=args.seed)
     override = movie_io.ZOverride(args.z_csv, args.z_start_nm,
                                   args.z_step_nm if args.frames_per_step else None,
                                   args.frames_per_step)
@@ -108,18 +125,30 @@ def main(argv=None) -> int:
     return 0
 
 
+def milli_lambda(nm, wavelength_nm):
+    """nm RMS -> milli-wavelengths RMS (the diffraction limit, Marechal, is ~72 mlambda total)."""
+    return 1000.0 * np.asarray(nm, dtype=float) / wavelength_nm
+
+
 def summary(model: psf_file.PsfModel) -> str:
-    lines = ['Zernike coefficients (nm RMS):']
+    lam = model.optics.wavelength_nm
+    lines = [f'Zernike coefficients (RMS; 1 mlambda = {lam / 1000:.2f} nm at {lam:.0f} nm):']
     fitted = {tuple(o) for o in model.stats.get('fitted_orders', [])}
     for (n, m), c in zip(model.orders, model.coefs_nm):
         flag = '' if (n, m) in fitted else '  (not fitted)'
-        lines.append(f'  Z({n},{m:+d}) {zernike.name(n, m):<22} {c:+7.1f}{flag}')
+        lines.append(f'  Z({n},{m:+d}) {zernike.name(n, m):<22} {c:+7.1f} nm '
+                     f'{milli_lambda(c, lam):+7.1f} mlambda{flag}')
     lines.append(f'fitted z vs stage z: slope {model.z_per_stage:+.3f}, focus at stage '
                  f'{model.z_focus_stage_nm:.0f} nm, residual '
                  f'{model.stats.get("z_vs_stage_residual_nm", float("nan")):.0f} nm RMS')
     lines.append(f'spots: {model.stats.get("n_good")} of {model.stats.get("n_spots")} used; '
                  f'median {model.stats.get("median_photons", 0):.0f} photons, '
-                 f'{model.stats.get("median_bg", 0):.1f} bg/px')
+                 f'{model.stats.get("median_bg", 0):.1f} bg/px; model fit: '
+                 f'{model.stats.get("median_deviance_per_px", float("nan")):.2f} deviance/px '
+                 '(1 = shot noise)')
+    bead = model.stats.get('bead_diameter_nm', 0.0)
+    how = 'fitted' if model.stats.get('bead_diameter_fitted') else 'given'
+    lines.append(f'emitter (bead) diameter: {bead:.0f} nm ({how}; divided out of the stored PSF)')
     return '\n'.join(lines)
 
 
@@ -127,7 +156,6 @@ def write_report(result, path) -> None:
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
-    import numpy as np
 
     from glados_pycromanager.AutonomousMicroscopy.Real_Time_Analysis.smlm_psf import vf
 
@@ -150,7 +178,18 @@ def write_report(result, path) -> None:
     ax.axhline(0, color='k', lw=0.8)
     ax.set_xticks(range(len(labels)), labels, fontsize=8, rotation=30, ha='right')
     ax.set_ylabel('nm RMS')
-    ax.set_title('Zernike coefficients')
+    lam = model.optics.wavelength_nm
+    ax.secondary_yaxis('right', functions=(lambda v: milli_lambda(v, lam),
+                                           lambda v: np.asarray(v) * lam / 1000.0)
+                       ).set_ylabel(f'mλ RMS (at {lam:.0f} nm)')
+    for i, c in enumerate(model.coefs_nm):
+        if c:
+            ax.annotate(f'{milli_lambda(c, lam):+.0f} mλ', (i, c),
+                        ha='center', va='bottom' if c > 0 else 'top', fontsize=7)
+    total = float(np.sqrt(np.sum(np.square(model.coefs_nm))))
+    ax.set_title(f'Zernike coefficients (total {total:.1f} nm = '
+                 f'{milli_lambda(total, lam):.0f} mλ RMS; '
+                 'diffraction limit ~72)')
 
     ax = fig.add_subplot(grid[0, 2])
     good = result.good
@@ -187,8 +226,10 @@ def write_report(result, path) -> None:
         ax.set_xticks([(i + 0.5) * r for i in range(len(levels))],
                       [f'stage {lv:.0f} nm' for lv in levels], fontsize=8)
         ax.set_yticks([r / 2, 1.5 * r], ['data (mean)', 'model (mean)'])
-    ax.set_title('mean spot per stage z: data vs fitted model')
-    fig.suptitle(f'{Path(model.source).name}: FOV-averaged PSF ({model.stats.get("n_good")} spots)')
+    ax.set_title('mean spot per stage z: data vs fitted model (incl. bead)')
+    bead = model.stats.get('bead_diameter_nm', 0.0)
+    fig.suptitle(f'{Path(model.source).name}: FOV-averaged PSF ({model.stats.get("n_good")} spots'
+                 + (f', bead {bead:.0f} nm' if bead else '') + ')')
     fig.savefig(path, dpi=110)
     plt.close(fig)
 

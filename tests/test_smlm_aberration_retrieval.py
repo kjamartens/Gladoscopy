@@ -2,7 +2,7 @@
 
 The sweep is simulated with vectorfit's own model (known Zernikes, a stage that moves z
 the "wrong" way and an offset focus) and the retrieval must recover all of it. The slowest
-file in the SMLM set: ~1-2 min on an 8-core laptop.
+file in the SMLM set: ~1.5 min on an 8-core laptop.
 """
 
 import json
@@ -54,7 +54,7 @@ def test_retrieval_recovers_zernikes_slope_and_focus(sweep):
     assert np.nanmin(curves['crlb_z_nm']) > 0
 
 
-def test_script_round_trip_writes_a_loadable_psf_and_report(sweep, tmp_path):
+def test_script_round_trip_writes_a_loadable_psf_and_report(sweep, tmp_path, capsys):
     tifffile = pytest.importorskip('tifffile')
     from scripts import estimate_psf_aberrations as script
 
@@ -67,11 +67,25 @@ def test_script_round_trip_writes_a_loadable_psf_and_report(sweep, tmp_path):
                       '--wavelength-nm', '670', '--offset', '100', '--e-per-adu', '1',
                       '--z-start-nm', str(LEVELS[0] + STAGE_OFFSET), '--z-step-nm', '200',
                       '--frames-per-step', str(FRAMES_PER_STEP), '--threshold', '5',
-                      '--max-spots', '80', '--outer-iters', '2'])
+                      '--max-spots', '80', '--outer-iters', '2', '--bead-diameter-nm', '0'])
 
     assert rc == 0
+    printed = capsys.readouterr().out
+    assert 'mlambda' in printed                          # coefficients also in milli-wavelengths
+    assert 'bead) diameter: 0 nm (given' in printed
     model = psf_file.load_psf(out)
     assert model.optics.pixel_size_nm == 100
     assert model.camera == {'offset_adu': 100.0, 'electrons_per_adu': 1.0}
     assert json.loads(out.read_text())['format'] == psf_file.FORMAT
     assert (tmp_path / 'psf_report.png').stat().st_size > 10_000
+    assert model.stats['bead_diameter_nm'] == 0.0 and not model.stats['bead_diameter_fitted']
+
+
+def test_milli_lambda_and_bead_argument():
+    from scripts import estimate_psf_aberrations as script
+
+    assert script.milli_lambda(56.0, 560.0) == pytest.approx(100.0)
+    assert script._bead_arg('fit') is None and script._bead_arg('Auto') is None
+    assert script._bead_arg('200') == 200.0
+    with pytest.raises(Exception):
+        script._bead_arg('-5')

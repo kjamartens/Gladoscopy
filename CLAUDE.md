@@ -1205,8 +1205,22 @@ writes `<movie>_psf.json` and `_report.png`. The user guide is `docs/user-guide/
     cached PSF stack (`psf_stack`, `coarse_z_scan`). ΔLL between the two branches is the sign evidence.
   - Starting from z=0 instead leaves vectorfit stuck.
 - **Retrieval (`aberration_retrieval.py`)**
-  - It alternates local vectorfit fits with a **profiled LM step on the shared Zernikes**: a Schur
-    complement over the per-spot Fisher blocks.
+  - It alternates local fits with a **profiled LM step on the shared Zernikes** (and the bead
+    diameter): a Schur complement over the per-spot Fisher blocks. The local parameters are taken
+    to be at their optimum (zero own gradient). A Newton step on them made every trial worse,
+    even at lambda 1e12, because for spots near focus H_ll is near-singular in z. This was the
+    real-data "never converges" bug: the Zernikes stayed at 0.
+  - **Beads are modelled** (`stack_model.py`). A point model fits a big bead's wide focus as ±300 nm
+    defocus. So the local fits run against a cubic z-spline of a vectorfit PSF stack (27 px,
+    10 nm steps), convolved in 3-D Fourier space with a uniform sphere. Sub-pixel shift is a
+    Fourier phase ramp, so the Jacobian is analytic. This is 3x faster than vectorfit's own fit.
+    The diameter is fitted by default (`bead_diameter_nm=None`; a coarse scan gives the first
+    guess). The stored PSF stays point-emitter.
+    - On a real 50 nm-step sweep of beads it came out at 353 nm. A lateral Gaussian of σ 100 nm
+      fitted equally well, so read the fitted diameter as an effective blur.
+    - Spherical aberration was ruled out with and without the bead model.
+  - `ROI_NPUPIL[27]` is 70, not Vermeer's 38. With 38, a spot at 800 nm defocus was 11 % off a
+    converged reference. `FitSetup.n_pupil` overrides the pupil sampling.
   - (z, even Zernikes) cannot be told from (−z, −even), so both starting signs are tried for 2 rounds.
   - A robust line of fitted z against stage z gives `z_per_stage` (its sign is arbitrary) and
     `z_focus_stage_nm`. The node converts a model-z correction into a stage move with
@@ -1223,8 +1237,10 @@ writes `<movie>_psf.json` and `_report.png`. The user guide is `docs/user-guide/
 - **Tests**
   - `test_smlm_vf_adapter.py` (3 s) and `test_smlm_controller.py`, which together run 14 tests in 3.9 s.
   - `test_smlm_movie_io.py` (1.4 s).
-  - `test_smlm_aberration_retrieval.py` (~90 s): the slowest. It recovers the simulated Zernikes
+  - `test_smlm_aberration_retrieval.py` (~55 s): the slowest. It recovers the simulated Zernikes
     within 6 nm.
+  - `test_smlm_stack_model.py` (~60 s): the model matches vectorfit, the Jacobian, the bead
+    convolution, and a bead-sweep retrieval that recovers the diameter within 40 nm.
   - `test_smlm_zfocus_lock_node.py` (~25 s): a closed loop against a fake stage. Its real-subprocess
     test is marked `slow`.
 
