@@ -230,6 +230,50 @@ def waitForLiveModeWorkerStopped(shared_data, label):
     return False
 
 
+def setLiveModeOnGuiThread(shared_data, on):
+    """Flip `shared_data.liveMode` on the GUI thread and wait until it is flipped.
+
+    The flip enters `acqModeChanged`, which tears down / builds the napari
+    visualisation: from a worker thread that raced the visualisation worker's own
+    setup and teardown (`stopLiveModeVisualisation` found `visualisation_worker`
+    still None). Inline when already on the GUI thread or when there is no bridge.
+    """
+    def _flip(_viewer=None):
+        shared_data.liveMode = on
+    try:
+        from glados_pycromanager.GUI.napari_bridge import get_bridge
+        bridge = get_bridge(shared_data)
+    except Exception:
+        bridge = None
+    if bridge is None:
+        _flip()
+        return
+    bridge.submit(_flip, wait=True)
+
+
+def runWithLiveModePaused(shared_data, fn, label):
+    """Stop live mode, run `fn()`, restart live mode. Call off the GUI thread.
+
+    The exposure field's live restart and the external API's exposure/ROI writes
+    share this. Both flips run on the GUI thread (`setLiveModeOnGuiThread`); this
+    thread only waits. Live is restarted in a `finally`, so a failing `fn` cannot
+    leave it stopped; the exception is logged and re-raised. If the previous live
+    worker does not tear down in time, `fn` is skipped and False is returned (see
+    `waitForLiveModeWorkerStopped`); otherwise True.
+    """
+    setLiveModeOnGuiThread(shared_data, False)
+    if not waitForLiveModeWorkerStopped(shared_data, label):
+        return False
+    try:
+        fn()
+    except Exception:
+        logging.exception('%s failed; restarting live anyway', label)
+        raise
+    finally:
+        setLiveModeOnGuiThread(shared_data, True)
+    return True
+
+
 class ConfigInfo:
     """
     This class contains information about a pycromanager config group
@@ -749,6 +793,10 @@ class MMConfigUI(CustomMainWindow):
         
         #add a connection to the button:
         self.LiveModeButton.clicked.connect(lambda index: self.changeLiveMode())
+        #Follow live mode however it was flipped (a recipe, the external API),
+        #not only this button's own clicks.
+        if self.autoSaveLoad and hasattr(self.shared_data, 'acqModeChanged'):
+            self.shared_data.acqModeChanged.connect(self._onAcqModeChanged)
         #T-F10: grey the button out while a transition is waiting for the
         #previous acquisition worker to tear down, so a second click cannot
         #queue another start behind it.
@@ -934,6 +982,17 @@ class MMConfigUI(CustomMainWindow):
             self.LiveModeButton.setEnabled(not busy)
         except RuntimeError:  # widget already destroyed
             pass
+
+    def _onAcqModeChanged(self, mode, on):
+        """Keep the Live button's text and icon in step with `shared_data.liveMode`."""
+        if mode != 'live':
+            return
+        try:
+            self.LiveModeButton.setText("Stop Live Mode" if on else "Start Live Mode")
+            self.LiveModeButton.setIcon(QIcon(self.iconFolder + os.sep +
+                                              ('General_Stop.png' if on else 'General_Start.png')))
+        except RuntimeError:
+            pass #Widget already deleted (app closing)
 
     def changeLiveMode(self):
         """
@@ -1219,16 +1278,15 @@ class MMConfigUI(CustomMainWindow):
         actually diagnose what happened) instead of being swallowed.
         """
         hw = self.shared_data.microscope_proxy()
-        shared_data.liveMode = False
-        if not waitForLiveModeWorkerStopped(self.shared_data, 'exposure change to %s' % exposure):
-            return
-        try:
+
+        def _write():
             hw.set_exposure(exposure)
             hw.wait_for_system() #type:ignore
+
+        try:
+            runWithLiveModePaused(self.shared_data, _write, 'exposure change to %s' % exposure)
         except Exception:
-            logging.exception('exposure change to %s failed; restarting live anyway', exposure)
-        finally:
-            shared_data.liveMode = True
+            pass #Logged with its traceback by runWithLiveModePaused; live is back on
 
     def setROI(self,ROIpos):
         """
@@ -1560,6 +1618,9 @@ class MMConfigUI(CustomMainWindow):
         """
         from glados_pycromanager.GUI.rt_analysis_panel import RTAnalysisPanel
         self.rtAnalysisPanel = RTAnalysisPanel(self.shared_data, persist=self.autoSaveLoad)
+        if self.autoSaveLoad:
+            #The Controls dock's panel (not a Nodz dialog's): the external API drives it
+            self.shared_data.rtAnalysisPanel = self.rtAnalysisPanel
         self.rtAnalysisLayout = QVBoxLayout()
         self.rtAnalysisLayout.addWidget(self.rtAnalysisPanel)
         return self.rtAnalysisLayout

@@ -73,6 +73,7 @@ import glados_pycromanager.GUI.nodz.nodz_main as NodzMain
 import glados_pycromanager.GUI.nodz.nodz_utils as nodz_utils
 import glados_pycromanager.GUI.utils as utils
 from glados_pycromanager.autonomous import recipe_io
+from glados_pycromanager.api.events import publish as api_publish
 from glados_pycromanager.autonomous.executor import (
     FlowchartExecutorMixin,
 )
@@ -2241,6 +2242,7 @@ class GladosNodzFlowChart_dockWidget(FlowchartExecutorMixin, NodzMain.Nodz):
         Updates the core variables and the variables in the UI.
         """
         node._runGeneration = self.currentRunGeneration()
+        api_publish(self.shared_data, 'recipe', 'node', name=node.name, status='running')
         self.update()
         self._scheduleVariablesRefresh()
         logging.debug(f'Node with name {node.name} ran')
@@ -2565,6 +2567,7 @@ class GladosNodzFlowChart_dockWidget(FlowchartExecutorMixin, NodzMain.Nodz):
         """
         self.updateCoreVariables()
         node.status='finished'
+        api_publish(self.shared_data, 'recipe', 'node', name=node.name, status='finished')
         self.shared_data.warningErrorInfoInfo['Info']['LastNodeRan'] = node.name
         
         self.update()

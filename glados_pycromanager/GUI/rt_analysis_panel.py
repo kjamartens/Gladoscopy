@@ -48,6 +48,7 @@ if 'glados_pycromanager' not in sys.modules and 'site-packages' not in __file__:
     sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
 
 import glados_pycromanager.GUI.utils as utils
+from glados_pycromanager.api.events import publish as api_publish
 from glados_pycromanager.ui.layout import ROLE_ACTIVE, ROLE_MODIFIED, compact_spacing, current_theme, set_role
 
 #: Top-level section of glados_state.json holding this panel's settings.
@@ -312,6 +313,32 @@ class RTAnalysisPanel(QWidget):
                 found.append(widget)
         return found
 
+    def functionNames(self):
+        """Every method in the dropdown, as `Module.Function`."""
+        return [function for _display, function in self.displayNameMap]
+
+    def paramsOf(self, function):
+        """``{kwarg: value}`` of a method's Value-mode widgets, as shown."""
+        return {_kwarg_parts(w)[1]: widget_value(w) for w in self.kwargWidgets(function)}
+
+    def setParams(self, function, params):
+        """Set a method's parameter widgets by kwarg name (external API, scripts).
+
+        Goes through the widgets, so it is exactly a user edit: the value reaches
+        `currentData`, a running analysis of that method, the modified highlight
+        and the saved state. Raises KeyError for a kwarg the method does not have.
+        """
+        widgets = {_kwarg_parts(w)[1]: w for w in self.kwargWidgets(function)}
+        unknown = [k for k in params if k not in widgets]
+        if unknown:
+            raise KeyError(f"{function} has no parameter(s) {unknown}; it has {sorted(widgets)}")
+        for kwarg, value in params.items():
+            if isinstance(value, bool):
+                value = str(value)
+            set_widget_value(widgets[kwarg], value)
+            self._onParamEdited(widgets[kwarg])
+        return self.paramsOf(function)
+
     def isModified(self, widget):
         function, kwarg = _kwarg_parts(widget)
         return widget_value(widget) != default_widget_value(widget, function, kwarg)
@@ -451,9 +478,12 @@ class RTAnalysisPanel(QWidget):
         return bool(getattr(self.shared_data, 'liveMode', False) is True
                     or getattr(self.shared_data, 'mdaMode', False) is True)
 
-    def activate(self, function=None):
+    def activate(self, function=None, raise_errors=False):
         """Start a method's analysis (default: the selected one); with no
-        acquisition running, run it once on the image shown in napari."""
+        acquisition running, run it once on the image shown in napari.
+
+        `raise_errors` re-raises a failing start instead of showing a message
+        box (external API)."""
         function = function or self.currentFunction()
         if function is None or self.isActive(function):
             return
@@ -472,9 +502,13 @@ class RTAnalysisPanel(QWidget):
                 self.shared_data, analysisInfo=info, delay=None, nodzInfo=None)
         except Exception as exc:  # noqa: BLE001 -- a node's init() can raise anything
             logging.exception('Could not start RT analysis %s', function)
+            if raise_errors:
+                raise
             QMessageBox.warning(self, 'Real-time analysis', f'Could not start the analysis:\n{exc}')
         if thread is not None:
             self._runs[function] = {'thread': thread, 'info': info}
+            api_publish(self.shared_data, 'rt', 'activated', function=function,
+                        params=self.paramsOf(function))
             if frame is not None:
                 self._feedFrame(thread, *frame)
             self._activePollTimer.start()
@@ -508,6 +542,7 @@ class RTAnalysisPanel(QWidget):
                         logging.debug('RT analysis entry already removed')
                 logging.debug('Removed analysis thread for %s', function)
                 break
+            api_publish(self.shared_data, 'rt', 'deactivated', function=function)
         self.refreshActiveState()
 
     def reset(self):

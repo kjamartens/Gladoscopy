@@ -326,6 +326,52 @@ class LayoutConfig:
 
 
 @dataclass
+class ApiConfig:
+    """The external control API (`glados_pycromanager/api`)."""
+    enabled: bool = setting(
+        False, "External API: enable",
+        "Serve the external control API (HTTP + WebSocket) so other programs -- "
+        "Python, MATLAB, a web page -- can drive this Glados and receive its events. "
+        "Open http://127.0.0.1:<port>/ for the web test console. Takes effect at "
+        "the next start (or launch with --api).",
+        input_type="checkbox")
+    port: int = setting(
+        8765, "External API: port",
+        "TCP port of the external API.")
+    host: str = setting(
+        "127.0.0.1", "External API: bind address",
+        "127.0.0.1 = this PC only. Any other address (e.g. 0.0.0.0) makes the "
+        "API reachable from the network and always requires the token in "
+        "<AppData>/Glados-PycroManager/api_token.",
+        hidden=True)
+    require_token: bool = setting(
+        False, "External API: require token on localhost",
+        "Also require the API token for local clients.",
+        input_type="checkbox", hidden=True)
+    allowed_origins: str = setting(
+        "", "External API: allowed web origins",
+        "Comma-separated web origins (e.g. http://localhost:3000) allowed to call "
+        "the API from a browser without a token. Other cross-origin pages always "
+        "need the token, so a random website cannot drive the microscope.",
+        hidden=True)
+    frame_event_max_hz: float = setting(
+        5.0, "External API: frame events per second",
+        "Upper rate of 'frame' events (metadata only; pixels are fetched separately).",
+        hidden=True)
+    rt_event_max_hz: float = setting(
+        5.0, "External API: RT-result events per second (per method)", "", hidden=True)
+    log_event_level: str = setting(
+        "WARNING", "External API: log events from level", "",
+        input_type="dropdown", options=["DEBUG", "INFO", "WARNING", "ERROR", "OFF"],
+        hidden=True)
+    allow_exec: bool = setting(
+        False, "External API: allow remote Python exec",
+        "Enables POST /exec, which runs arbitrary Python inside Glados. Local "
+        "clients only. Leave off unless you need it.",
+        input_type="checkbox", hidden=True)
+
+
+@dataclass
 class Config:
     mda_config:           MDAConfig           = dataclasses.field(default_factory=MDAConfig)
     layout_config:        LayoutConfig        = dataclasses.field(default_factory=LayoutConfig)
@@ -335,13 +381,30 @@ class Config:
     logging_config:       LoggingConfig       = dataclasses.field(default_factory=LoggingConfig)
     rt_analysis_config:   RealTimeAnalysisConfig = dataclasses.field(default_factory=RealTimeAnalysisConfig)
     performance_config:   PerformanceConfig   = dataclasses.field(default_factory=PerformanceConfig)
+    api_config:           ApiConfig           = dataclasses.field(default_factory=ApiConfig)
 
 
 from glados_pycromanager.io import appdata as _appdata  # noqa: E402
 
 
+def _emit_acq_mode_changed(shared_data, mode, on):
+    """Emit `Shared_data.acqModeChanged`; tolerant of stand-ins without the signal."""
+    signal = getattr(shared_data, 'acqModeChanged', None)
+    if signal is None:
+        return
+    try:
+        signal.emit(mode, bool(on))
+    except RuntimeError:
+        logging.debug('acqModeChanged emit failed', exc_info=True)
+
+
 class Shared_data(QObject):
     mda_acq_done_signal = pyqtSignal(bool)
+    #: (mode, on) whenever liveMode ('live') or mdaMode ('mda') flips; emitted on
+    #: the flipping thread. The Live button and the external API follow it.
+    acqModeChanged = pyqtSignal(str, bool)
+    #: (name, value) sent into Glados by an external program (API /signals).
+    external_signal = pyqtSignal(str, object)
     #Initialises the info of shared data
     def __init__(self):
         super().__init__()
@@ -351,6 +414,21 @@ class Shared_data(QObject):
         # before the assignment below, which goes through that setter.
         self._mdaModeParamsGeneration = 0
         self._mdaModeParams = []
+        # The useq.MDASequence of the MDA being started (MMCORE_PLUS runs it).
+        self._mdaModeParams_useq = None
+        # Set by `MDAGlados.cancel_mda`: the done signal reports a cancel as
+        # success, so listeners that must tell the two apart read this.
+        self._mdaCancelRequested = False
+        # External API (glados_pycromanager/api): the event bus while the API
+        # runs (None = off, every hook no-ops), the newest acquired frame, and
+        # the last value of each named signal sent in from outside.
+        self.api_events = None
+        self.api_server = None
+        from glados_pycromanager.api.latest import LatestFrameSlot
+        self.latest_frame = LatestFrameSlot()
+        self.external_signals = {}
+        # The Controls dock's RT-analysis panel (set by MMConfigUI).
+        self.rtAnalysisPanel = None
         self._napariViewer = None
         self._headless = False
         self._busy = False
@@ -517,6 +595,11 @@ class Shared_data(QObject):
     def _on_hardware_mirror_changed(self, reason: str) -> None:
         """MIL mirror callback -- runs on whichever thread changed the hardware."""
         self.refresh_hardware_mirror(reason)
+        if self.api_events is not None:
+            from glados_pycromanager.api.events import publish
+            publish(self, 'hardware', 'changed', reason=reason,
+                    exposure_ms=self.hw_exposure_ms, roi=self.hw_roi,
+                    pixel_size_um=self.hw_pixel_size_um)
 
     def refresh_hardware_mirror(self, reason: str = "all") -> None:
         """Re-read the mirrored hardware constants from MIL.
@@ -765,6 +848,7 @@ class Shared_data(QObject):
         # that touch hardware immediately after flipping the mode; the one that
         # genuinely did, `MMcontrols.setROI`, now waits on the core explicitly.
         self._livemodeNapariHandler.acqModeChanged(newSharedData=self)
+        _emit_acq_mode_changed(self, 'live', self._liveMode)
         
         
     @property
@@ -780,6 +864,7 @@ class Shared_data(QObject):
         logging.debug('shared_data.mdaMode changed to '+str(self._mdaMode))
         # T-F10 part 2: see on_liveMode_value_change above.
         self._mdamodeNapariHandler.acqModeChanged(newSharedData=self)
+        _emit_acq_mode_changed(self, 'mda', self._mdaMode)
     
     #NapariViewer property   
     @property

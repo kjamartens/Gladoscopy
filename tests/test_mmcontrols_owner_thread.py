@@ -142,6 +142,8 @@ def shared(monkeypatch):
     monkeypatch.setattr(mm, 'shared_data', sd, raising=False)
     # guiThreadCall would otherwise try to build a napari bridge.
     monkeypatch.setattr(mm, 'guiThreadCall', lambda _sd, fn: fn())
+    # Same for the live flip of runWithLiveModePaused (no Qt event loop runs here).
+    monkeypatch.setattr(mm, 'setLiveModeOnGuiThread', lambda sd, on: setattr(sd, 'liveMode', on))
     return sd
 
 

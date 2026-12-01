@@ -67,6 +67,7 @@ nav:
   - Developer guide:
       - Writing nodes: developer/writing-nodes.md
       - Node parameters: developer/rt-analysis-parameters.md
+      - External API: developer/external-api.md
       - Module map: module-map.md
       - Architecture decisions:
           - MIL abstraction: adr/0001-mil-abstraction.md

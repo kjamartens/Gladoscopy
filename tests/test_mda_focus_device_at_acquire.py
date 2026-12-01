@@ -93,5 +93,7 @@ def test_the_rebuild_makes_no_hardware_focus_call(mda_cls):
 @pytest.mark.parametrize("method", ["MDA_acq_from_GUI", "MDA_acq_from_Node"])
 def test_both_acquire_paths_apply_it_before_starting(mda_cls, method):
     source = inspect.getsource(getattr(mda_cls, method))
+    # MDA_acq_from_GUI flips mdaMode inside the shared `start_mda` helper.
+    start = "start_mda(" if method == "MDA_acq_from_GUI" else "self.shared_data.mdaMode = True"
     assert source.index("self.flushMDAEventsUpdate()") < source.index("self._applyFocusDevice()")
-    assert source.index("self._applyFocusDevice()") < source.index("self.shared_data.mdaMode = True")
+    assert source.index("self._applyFocusDevice()") < source.index(start)

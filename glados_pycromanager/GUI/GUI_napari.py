@@ -618,6 +618,31 @@ class UserManualWidget(QWidget):
 show_UserManualNapari = UserManualWidget
 
 
+def _start_external_api(shared_data, args):
+    """Serve the external API if enabled (setting, `--api` or `--api-port`). GUI thread.
+
+    A failure (port taken, missing dependency) is reported and leaves Glados running.
+    """
+    cfg = shared_data.config.api_config
+    enabled = cfg.enabled if isinstance(cfg.enabled, bool) else str(cfg.enabled).lower() == 'true'
+    if not (enabled or getattr(args, 'api', False) or getattr(args, 'api_port', None)):
+        return None
+    try:
+        from glados_pycromanager.api.runtime import start_api
+        server = start_api(shared_data, has_gui=True, port=getattr(args, 'api_port', None))
+        logging.info('External API: %s (web console at %s/, docs at %s/docs)',
+                     server.url, server.url, server.url)
+        return server
+    except Exception as exc:
+        logging.exception('Could not start the external API')
+        try:
+            from napari.utils.notifications import show_warning
+            show_warning(f'Glados external API not started: {exc}')
+        except Exception:
+            pass
+        return None
+
+
 def main(app=None, splash=None):
     """
     Run the main function to start Glados-PycroManager-Napari interface for autonomous microscopy.
@@ -662,6 +687,12 @@ def main(app=None, splash=None):
     parser.add_argument('--allow-second-instance', action='store_true',
                         help='Start even if Glados is already running (normally a second launch '
                              'brings the running one to the front instead).')
+    parser.add_argument('--api', action='store_true',
+                        help='Serve the external control API for this session (HTTP + WebSocket; '
+                             'web test console at http://127.0.0.1:<port>/), regardless of the '
+                             'saved "External API: enable" setting.')
+    parser.add_argument('--api-port', type=int, default=None,
+                        help='Port of the external API (implies --api).')
     args = parser.parse_args()
 
     # Validate CLI override combos before any heavy work.
@@ -678,6 +709,13 @@ def main(app=None, splash=None):
     #Set up logging to files in appData folder - INFO and DEBUG
     from glados_pycromanager.observability.logger import set_up_logger
     set_up_logger()
+    # Log uncaught exceptions instead of dying from them. Without a custom
+    # sys.excepthook, PyQt5 aborts the whole process (exit 127, after printing
+    # "WARNING: Traceback ...") whenever a Python exception escapes a slot --
+    # and every napari @thread_worker without an 'errored' handler re-raises its
+    # worker's exception in exactly such a slot. A failed MDA killed the app that way.
+    from glados_pycromanager.observability.exception_hook import install_exception_hooks
+    install_exception_hooks()
 
     # Create an instance of the shared_data class
     print('Creating shared data.')
@@ -935,6 +973,7 @@ def main(app=None, splash=None):
         prewarm_display_imports()
         if getattr(shared_data, 'napariViewer', None) is not None:
             warm_up_napari_image_layer(shared_data.napariViewer)
+        _start_external_api(shared_data, args)
     call_when_startup_ready(_on_startup_ready)
 
     worker = Worker()
@@ -1101,6 +1140,16 @@ def main(app=None, splash=None):
         except Exception:
             logging.exception('Error stopping the MicroscopeService')
 
+    # The external API first: in-flight requests may still be waiting on the
+    # owner thread, so it must stop while that thread can still answer them.
+    def _stop_external_api():
+        try:
+            from glados_pycromanager.api.runtime import stop_api
+            stop_api(shared_data)
+        except Exception:
+            logging.exception('Error stopping the external API')
+
+    app.aboutToQuit.connect(_stop_external_api)
     app.aboutToQuit.connect(_stop_microscope_service)
 
     # Force-exit to avoid the ~10-20 s hang + STATUS_ACCESS_VIOLATION that

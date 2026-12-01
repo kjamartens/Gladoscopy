@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glados API Console</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23e8a33d'/%3E%3Ccircle cx='8' cy='8' r='2.5' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/console.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="eye" aria-hidden="true"></span>Glados API Console</div>
+  <div class="conn">
+    <span id="connDot" class="dot" title="Connection"></span>
+    <span id="connText" class="muted">connecting…</span>
+    <label class="token">Token <input id="tokenInput" type="password" placeholder="only if required" autocomplete="off"></label>
+    <button id="themeBtn" class="ghost" title="Toggle light/dark">◐</button>
+  </div>
+</header>
+
+<section class="statusbar" id="statusBar" aria-live="polite">
+  <span class="chip" id="stBackend">backend –</span>
+  <span class="chip" id="stLive">live –</span>
+  <span class="chip" id="stMda">MDA –</span>
+  <span class="chip" id="stExposure">exposure –</span>
+  <span class="chip" id="stRoi">ROI –</span>
+  <span class="chip" id="stRecipe">recipe –</span>
+  <span class="chip" id="stRt">RT –</span>
+  <span class="chip" id="stFrames">frames –</span>
+</section>
+
+<div class="layout">
+  <main>
+    <nav class="tabs" role="tablist" id="tabs">
+      <button role="tab" data-tab="live" class="active">Live &amp; Snap</button>
+      <button role="tab" data-tab="hardware">Hardware</button>
+      <button role="tab" data-tab="mda">MDA</button>
+      <button role="tab" data-tab="recipes">Recipes</button>
+      <button role="tab" data-tab="rt">RT analysis</button>
+      <button role="tab" data-tab="napari">napari</button>
+      <button role="tab" data-tab="system">Signals &amp; system</button>
+      <button role="tab" data-tab="all">All endpoints</button>
+    </nav>
+
+    <!-- ============================================================ LIVE -->
+    <section class="tab active" id="tab-live">
+      <div class="grid2">
+        <div class="card viewer-card">
+          <div class="card-head">
+            <h2>Live view</h2>
+            <div class="row">
+              <button id="liveOn" class="primary">Start live</button>
+              <button id="liveOff">Stop live</button>
+              <label class="check"><input type="checkbox" id="streamOn" checked> stream</label>
+            </div>
+          </div>
+          <div class="canvas-wrap"><canvas id="liveCanvas" width="512" height="512"></canvas>
+            <div class="overlay" id="liveInfo">no frames yet</div></div>
+          <div class="row wrap small">
+            <label>max Hz <input id="streamHz" type="number" value="15" min="1" max="60" class="num"></label>
+            <label>bin <input id="streamBin" type="number" value="1" min="1" max="8" class="num"></label>
+            <label class="check"><input type="checkbox" id="autoContrast" checked> auto contrast</label>
+            <label>min <input id="cMin" type="number" class="num" value="0"></label>
+            <label>max <input id="cMax" type="number" class="num" value="65535"></label>
+            <span class="muted" id="pixelReadout"></span>
+          </div>
+        </div>
+        <div class="stack">
+          <div class="card">
+            <h2>Snap</h2>
+            <div class="row wrap">
+              <label>exposure (ms) <input id="snapExposure" type="number" class="num" placeholder="current"></label>
+              <label class="check"><input type="checkbox" id="snapShow" checked> show in napari</label>
+              <button id="snapBtn" class="primary">Snap</button>
+            </div>
+            <canvas id="snapCanvas" class="thumb" width="256" height="256"></canvas>
+            <pre class="out" id="snapOut"></pre>
+            <div class="row wrap">
+              <span class="muted">Download last snap:</span>
+              <button data-dl="/images/snap?format=npy" data-name="snap.npy">.npy</button>
+              <button data-dl="/images/snap?format=png&amp;autoscale=true" data-name="snap.png">.png</button>
+              <button data-dl="/images/snap?format=json" data-name="snap.json">.json</button>
+            </div>
+          </div>
+          <div class="card">
+            <h2>Frame access</h2>
+            <p class="muted small">GET /images/latest, with <code>after</code> to block for the next frame.</p>
+            <div class="row wrap">
+              <button id="latestBtn">Latest frame</button>
+              <button id="nextBtn">Next frame (after)</button>
+              <button id="latestMetaBtn">Latest metadata</button>
+              <button id="liveStateBtn">GET /live</button>
+            </div>
+            <canvas id="latestCanvas" class="thumb" width="256" height="256"></canvas>
+            <pre class="out" id="latestOut"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================== HARDWARE -->
+    <section class="tab" id="tab-hardware">
+      <div class="grid3">
+        <div class="card">
+          <h2>Exposure &amp; pixel size</h2>
+          <div class="row wrap">
+            <label>exposure (ms) <input id="expInput" type="number" class="num" step="any"></label>
+            <button id="expSet" class="primary">Set</button>
+            <button id="expGet">Read</button>
+            <button id="pxGet">Pixel size</button>
+          </div>
+          <pre class="out" id="expOut"></pre>
+        </div>
+        <div class="card">
+          <h2>XY stage</h2>
+          <div class="jog">
+            <button data-jog="0,-1">▲</button>
+            <button data-jog="-1,0">◀</button>
+            <span class="jog-c" id="xyReadout">–</span>
+            <button data-jog="1,0">▶</button>
+            <button data-jog="0,1">▼</button>
+          </div>
+          <div class="row wrap">
+            <label>step (µm) <input id="xyStep" type="number" class="num" value="10" step="any"></label>
+            <button id="xyGet">Read</button>
+            <button id="stagesGet">List stages</button>
+          </div>
+          <div class="row wrap">
+            <label>x <input id="xyX" type="number" class="num" step="any"></label>
+            <label>y <input id="xyY" type="number" class="num" step="any"></label>
+            <button id="xyGo" class="primary">Move to</button>
+          </div>
+          <pre class="out" id="xyOut"></pre>
+        </div>
+        <div class="card">
+          <h2>Z stage</h2>
+          <div class="row wrap">
+            <span class="jog-c" id="zReadout">–</span>
+            <label>step (µm) <input id="zStep" type="number" class="num" value="1" step="any"></label>
+            <button id="zUp">Z +</button>
+            <button id="zDown">Z −</button>
+            <button id="zGet">Read</button>
+          </div>
+          <div class="row wrap">
+            <label>z <input id="zAbs" type="number" class="num" step="any"></label>
+            <label>device <input id="zDevice" class="txt" placeholder="focus device"></label>
+            <button id="zGo" class="primary">Move to</button>
+          </div>
+          <pre class="out" id="zOut"></pre>
+        </div>
+        <div class="card span2">
+          <div class="card-head"><h2>Config groups</h2><button id="cfgRefresh">Refresh</button></div>
+          <div id="cfgList" class="cfg-list muted">–</div>
+          <pre class="out" id="cfgOut"></pre>
+        </div>
+        <div class="card">
+          <h2>ROI</h2>
+          <div class="row wrap">
+            <label>x <input id="roiX" type="number" class="num"></label>
+            <label>y <input id="roiY" type="number" class="num"></label>
+            <label>w <input id="roiW" type="number" class="num"></label>
+            <label>h <input id="roiH" type="number" class="num"></label>
+          </div>
+          <div class="row wrap">
+            <button id="roiGet">Read</button>
+            <button id="roiSet" class="primary">Set ROI</button>
+            <button id="roiClear">Full sensor</button>
+          </div>
+          <pre class="out" id="roiOut"></pre>
+        </div>
+        <div class="card span3">
+          <div class="card-head"><h2>Device properties</h2>
+            <div class="row"><select id="devSelect"></select><button id="devRefresh">Devices</button>
+              <input id="propFilter" class="txt" placeholder="filter properties"></div></div>
+          <div class="table-wrap"><table class="props" id="propTable"><thead><tr><th>Property</th><th>Value</th><th>Kind</th><th></th></tr></thead><tbody></tbody></table></div>
+          <pre class="out" id="propOut"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================= MDA -->
+    <section class="tab" id="tab-mda">
+      <div class="grid2">
+        <div class="card">
+          <div class="card-head"><h2>Sequence</h2>
+            <label class="check"><input type="checkbox" id="mdaRawToggle"> edit JSON</label></div>
+          <div id="mdaForm">
+            <fieldset><legend><label class="check"><input type="checkbox" id="mdaT" checked> Time</label></legend>
+              <label>loops <input id="mdaTLoops" type="number" class="num" value="5" min="1"></label>
+              <label>interval (s) <input id="mdaTInt" type="number" class="num" value="0" step="any" min="0"></label></fieldset>
+            <fieldset><legend><label class="check"><input type="checkbox" id="mdaZ"> Z</label></legend>
+              <label>range (µm) <input id="mdaZRange" type="number" class="num" value="4" step="any"></label>
+              <label>step (µm) <input id="mdaZStep" type="number" class="num" value="1" step="any"></label></fieldset>
+            <fieldset><legend><label class="check"><input type="checkbox" id="mdaC"> Channels</label></legend>
+              <label>group <input id="mdaCGroup" class="txt" value="Channel"></label>
+              <label>presets <input id="mdaCPresets" class="txt" placeholder="DAPI, FITC"></label>
+              <label>exposure (ms) <input id="mdaCExp" type="number" class="num" step="any" placeholder="current"></label></fieldset>
+            <fieldset><legend><label class="check"><input type="checkbox" id="mdaP"> Positions</label></legend>
+              <textarea id="mdaPList" rows="3" placeholder="x, y[, z] per line (µm)"></textarea>
+              <button id="mdaPAdd">+ current XY</button></fieldset>
+            <label>axis order <input id="mdaOrder" class="txt" value="tpcz"></label>
+          </div>
+          <textarea id="mdaJson" class="code hidden" rows="14" spellcheck="false"></textarea>
+          <div class="row wrap">
+            <label>save folder <input id="mdaFolder" class="txt" placeholder="(not saved)"></label>
+            <label>name <input id="mdaName" class="txt" value="api_test"></label>
+            <label>layer <input id="mdaLayer" class="txt" value="MDA"></label>
+            <label>exposure (ms) <input id="mdaExp" type="number" class="num" step="any" placeholder="current"></label>
+          </div>
+          <div class="row wrap">
+            <button id="mdaStart" class="primary">Start MDA</button>
+            <button id="mdaCancel" class="danger">Cancel</button>
+            <button id="mdaState">GET /mda</button>
+          </div>
+          <div class="progress"><div id="mdaBar"></div></div>
+          <pre class="out" id="mdaOut"></pre>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Last acquisition</h2><button id="mdaLast">Refresh</button></div>
+          <pre class="out" id="mdaLastOut"></pre>
+          <div id="mdaSliders" class="sliders"></div>
+          <canvas id="mdaCanvas" class="thumb big" width="384" height="384"></canvas>
+          <pre class="out small" id="mdaFrameOut"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= RECIPES -->
+    <section class="tab" id="tab-recipes">
+      <div class="grid2">
+        <div class="card">
+          <h2>Load &amp; run</h2>
+          <div class="row wrap">
+            <select id="recipeExamples"></select>
+            <button id="recipeExamplesBtn">Examples</button>
+          </div>
+          <div class="row wrap">
+            <input id="recipePath" class="txt wide" placeholder="C:/path/to/recipe.json">
+            <button id="recipeLoad" class="primary">Load</button>
+          </div>
+          <div class="row wrap">
+            <select id="recipeMode"><option value="full">full run</option><option value="init">init only</option>
+              <option value="scoring">scoring only</option><option value="acquire">acquire only</option></select>
+            <button id="recipeRun" class="primary">Run</button>
+            <button id="recipeStop" class="danger">Stop</button>
+            <button id="recipeState">State</button>
+          </div>
+          <div class="table-wrap"><table id="nodeTable"><thead><tr><th>Node</th><th>Type</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+          <pre class="out" id="recipeOut"></pre>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Global variables</h2><button id="varRefresh">Refresh</button></div>
+          <div class="table-wrap"><table id="varTable"><thead><tr><th>Name</th><th>Value</th><th>Type</th><th></th></tr></thead><tbody></tbody></table></div>
+          <div class="row wrap">
+            <input id="varName" class="txt" placeholder="name">
+            <input id="varValue" class="txt wide" placeholder="JSON value, e.g. 3 or &quot;text&quot; or [1,2]">
+            <button id="varSet" class="primary">Set</button>
+            <button id="varGetOne">Get</button>
+          </div>
+          <div class="card-head"><h2>Core variables</h2><button id="coreVarRefresh">Refresh</button></div>
+          <pre class="out" id="coreVarOut"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================== RT -->
+    <section class="tab" id="tab-rt">
+      <div class="grid2">
+        <div class="card">
+          <div class="card-head"><h2>Methods</h2><div class="row"><button id="rtRefresh">Refresh</button><button id="rtRunning">Running</button></div></div>
+          <div class="table-wrap"><table id="rtTable"><thead><tr><th>Method</th><th>Function</th><th>State</th></tr></thead><tbody></tbody></table></div>
+        </div>
+        <div class="card">
+          <h2 id="rtTitle">Select a method</h2>
+          <form id="rtParams" class="params"></form>
+          <div class="row wrap">
+            <button id="rtActivate" class="primary">Activate</button>
+            <button id="rtDeactivate" class="danger">Deactivate</button>
+            <button id="rtSetParams">Set params</button>
+            <button id="rtInfo">GET method</button>
+            <button id="rtResult">Latest result</button>
+            <button id="rtResultImg">Result image</button>
+          </div>
+          <canvas id="rtCanvas" class="thumb" width="256" height="256"></canvas>
+          <pre class="out" id="rtOut"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================== NAPARI -->
+    <section class="tab" id="tab-napari">
+      <div class="grid2">
+        <div class="card">
+          <div class="card-head"><h2>Layers</h2><button id="layersRefresh">Refresh</button></div>
+          <div class="table-wrap"><table id="layerTable"><thead><tr><th>Name</th><th>Kind</th><th>Shape</th><th>dtype</th><th></th></tr></thead><tbody></tbody></table></div>
+          <div class="row wrap">
+            <span class="muted">Dims:</span><button id="dimsGet">Read</button>
+            <label>axes <input id="dimsAxes" class="txt" value="0"></label>
+            <label>values <input id="dimsValues" class="txt" value="0"></label>
+            <button id="dimsSet">Set</button>
+          </div>
+          <pre class="out" id="layerOut"></pre>
+        </div>
+        <div class="card">
+          <h2>Send to napari</h2>
+          <div class="row wrap">
+            <label>layer name <input id="upName" class="txt" value="from web"></label>
+            <select id="upKind"><option>image</option><option>labels</option></select>
+            <label>colormap <input id="upCmap" class="txt" placeholder="gray"></label>
+          </div>
+          <div class="row wrap">
+            <input type="file" id="upFile" accept=".npy,.png,.tif,.tiff">
+            <button id="upFileBtn" class="primary">Upload file</button>
+          </div>
+          <div class="row wrap">
+            <select id="patType"><option value="rings">rings</option><option value="gradient">gradient</option><option value="noise">noise</option></select>
+            <label>size <input id="patSize" type="number" class="num" value="256"></label>
+            <button id="patBtn" class="primary">Generate test pattern</button>
+          </div>
+          <h3>Points</h3>
+          <div class="row wrap">
+            <label>n <input id="ptsN" type="number" class="num" value="25"></label>
+            <button id="ptsBtn">Random points layer</button>
+          </div>
+          <canvas id="layerCanvas" class="thumb" width="256" height="256"></canvas>
+          <pre class="out" id="upOut"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================== SYSTEM -->
+    <section class="tab" id="tab-system">
+      <div class="grid2">
+        <div class="card">
+          <h2>Send a signal into Glados</h2>
+          <div class="row wrap">
+            <input id="sigName" class="txt" value="external_trigger">
+            <input id="sigValue" class="txt wide" value='{"go": true}'>
+            <label class="check"><input type="checkbox" id="sigVar"> also as recipe variable</label>
+            <button id="sigSend" class="primary">Send</button>
+            <button id="sigList">GET /signals</button>
+          </div>
+          <pre class="out" id="sigOut"></pre>
+          <h2>Remote Python (exec)</h2>
+          <p class="muted small" id="execNote">Only when <code>api_config.allow_exec</code> is on; local clients only.</p>
+          <textarea id="execCode" class="code" rows="6" spellcheck="false">result = {"exposure": core.get_exposure(), "layers": [l.name for l in viewer.layers]}
+print("hello from Glados")</textarea>
+          <div class="row"><button id="execRun">Run</button></div>
+          <pre class="out" id="execOut"></pre>
+        </div>
+        <div class="card">
+          <h2>System</h2>
+          <div class="row wrap">
+            <button id="sysPing">Ping</button><button id="sysStatus">Status</button>
+            <button id="sysCaps">Capabilities</button><button id="sysPoll">Long-poll events (5 s)</button>
+            <a class="button" href="/docs" target="_blank" rel="noopener">Swagger /docs</a>
+          </div>
+          <pre class="out tall" id="sysOut"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== ALL ENDPOINTS -->
+    <section class="tab" id="tab-all">
+      <div class="card">
+        <div class="card-head"><h2>Every endpoint (from /openapi.json)</h2>
+          <div class="row"><input id="epFilter" class="txt" placeholder="filter"><span class="muted small" id="epCoverage"></span></div></div>
+        <div id="epList"></div>
+      </div>
+    </section>
+  </main>
+
+  <aside class="events">
+    <div class="card-head"><h2>Events</h2>
+      <div class="row"><span id="evState" class="dot"></span>
+        <button id="evPause" class="ghost">Pause</button><button id="evClear" class="ghost">Clear</button></div></div>
+    <input id="evFilter" class="txt" placeholder="hide topics, e.g. frame,log">
+    <ol id="evList" class="ev-list"></ol>
+  </aside>
+</div>
+
+<footer class="reqlog">
+  <div class="card-head"><h2>Requests</h2>
+    <div class="row"><span class="muted small">click a row to copy it as code</span>
+      <button id="rqClear" class="ghost">Clear</button><button id="rqToggle" class="ghost">▾</button></div></div>
+  <div id="rqBody"><ol id="rqList" class="rq-list"></ol>
+    <div class="codegen hidden" id="codegen">
+      <div class="row"><button data-lang="python" class="active">Python</button><button data-lang="matlab">MATLAB</button>
+        <button data-lang="curl">curl</button><button data-lang="js">JavaScript</button><button id="cgCopy">Copy</button></div>
+      <pre class="code" id="cgOut"></pre></div></div>
+</footer>
+
+<script type="module" src="/static/console.js"></script>
+</body>
+</html>

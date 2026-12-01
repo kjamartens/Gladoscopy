@@ -59,6 +59,10 @@ dependencies = [
     "diplib==3.6.0",
     # Start Menu shortcuts with a taskbar AppUserModelID (glados_pycromanager/shortcuts.py).
     "pywin32>=306; sys_platform == 'win32'",
+    # The external control API (glados_pycromanager/api): HTTP + WebSocket server.
+    "fastapi==0.165.0",
+    "uvicorn==0.55.0",
+    "websockets==17.4",
 ]
 
 [project.optional-dependencies]
@@ -67,6 +71,8 @@ dev = [
     "pytest-qt>=4.4",
     "pytest-mock>=3.14",
     "pytest-cov>=4.0",
+    # fastapi.testclient (tests/test_api_*.py).
+    "httpx==0.28.1",
     "bandit>=1.7",
     "ruff>=0.6",
     "mypy>=1.10",
@@ -173,6 +179,7 @@ exclude = [
     "GUI/nodz/default_config.json",
     "GUI/*.json",
     "AutonomousMicroscopy/ExampleRecipes/*",
+    "api/static/*",
 ]
 [project.scripts]
 "glados" = "glados_pycromanager.GUI.startup:main"

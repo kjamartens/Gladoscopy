@@ -327,6 +327,24 @@ checkbox otherwise reads/writes the backend-appropriate config field
 matching `register_resilient_*` function on toggle
 (`_onZWaitForSettleToggled`) — no app restart needed for either backend.
 
+**Stopping a pycromanager-backend MDA (2026-12-01).** Stop → `MDAGlados.cancel_mda`
+sets `_mdaCancelRequested`, then `acq.abort()` **and** `acq.mark_finished()`: pycromanager's
+`abort()` clears the Acquisition's event queue, sentinel included, so a Stop before its event
+thread took the `None` hung `await_completion()` forever (reproduced at ~0.05 s). The worker
+runs the Acquisition through `napariHandler._run_pycromanager_mda`, which reads
+`_mdaModeParams` *before* constructing it (a 10k-event conversion is a wide window), skips
+`acquire()` if a cancel is already flagged (else `AcqAlreadyCompleteException`), and once a
+cancel is flagged logs any engine exception as a cancel — the Python engine raises
+"Expected images did not arrive in circular buffer" whenever the camera sequence stops before
+it sees the abort (its pop loop checks `is_abort_requested()` only per iteration). Without a
+cancel the exception is a real failure. Every MDA start site calls `_reset_mda_cancel_state`
+(clears the flag and `_mdaModeAcqData`; a stale flag would make the next run skip itself).
+Note also: on abort the engine returns from `acquire_images` **without stopping the camera**;
+the worker's post-`with` `stop_sequence_acquisition()` is what stops it. Repro without the
+GUI: `start_headless(..., python_backend=True)` on `MMConfig_demo.cfg` from
+`C:\Program Files\Micro-Manager-2.0` works on the dev laptop.
+Tests: `tests/test_mda_cancel_pycromanager.py`.
+
 MIL also exposes the **circular-buffer / continuous-sequence primitives** (T-C1):
 `start_continuous_sequence_acquisition(interval_ms=0)`, `is_sequence_running()`,
 `get_remaining_image_count()`, `pop_next_image_and_metadata()`,
@@ -1203,6 +1221,59 @@ The shim puts the *repo root* on `sys.path`, not `GUI/`, so a bare sibling impor
 `except ImportError: pass` — `Shared_data.on_warningErrorInfoInfo_changed` silently
 never refreshed the node warning/error overview that way.
 
+### External API — `glados_pycromanager/api/`
+
+HTTP + WebSocket control of a running Glados (FastAPI + uvicorn, pinned in `pyproject.toml`),
+off unless `api_config.enabled` / `--api` / `--api-port`. `GUI_napari._start_external_api`
+starts it from `_on_startup_ready`; `stop_api` runs on `aboutToQuit` **before**
+`_stop_microscope_service` (in-flight requests may wait on the owner thread). User guide:
+`docs/developer/external-api.md`. Rules:
+- **It is one more caller of the threading plumbing, nothing new.** Handlers are sync `def`s
+  on FastAPI's pool; hardware via `ctx.mil()` (= `microscope_proxy()`) or `ctx.on_owner(fn)`
+  for multi-call jobs (snap + get_image); GUI/napari/nodz via `ctx.gui_call` (napari bridge,
+  `wait=True`). Event and frame-stream endpoints are `async` so waiting clients hold no worker.
+  `api/ops/` is transport-free; `api/routes/` are thin wrappers.
+- **Flip `liveMode` on the GUI thread.** `MMcontrols.setLiveModeOnGuiThread` /
+  `runWithLiveModePaused` (exposure field and API exposure/ROI writes): flipping it from a
+  worker thread raced `stopLiveModeVisualisation` (`visualisation_worker` still None) and
+  once took the whole app down.
+- **Hooks** publish into `shared_data.api_events` (an `EventBus`, None when off, so every hook
+  is one `getattr`): `api.events.publish(...)` in recipes (`nodeRan`, `finishedEmits`,
+  `_nodeFailed`, `_abortRun`, `_beginRun`, region ends, `_advanceToNextPosition`),
+  `recipe_io.load_graph_from_path`, the RT panel, `MDAGlados.start_mda` and the hardware
+  mirror; `api.hooks.on_frame` in `put_data_in_visualisation_and_analysis_queues` (fills
+  `shared_data.latest_frame`, the one point every backend's frames pass); `on_rt_result`
+  after both `analysis_result` assignments in `AnalysisClass`, carrying the node's
+  `__snapshot_attrs__` state (FFT_im returns None and keeps `fft_display`). Stubs used by
+  tests lack `api_events`, hence `getattr` in hot paths. `Shared_data.acqModeChanged(str,
+  bool)` is new and also drives the Live button text (it went stale on external flips).
+- **Refactors it brought:** `MDAGlados.start_mda(...)` (the panel-independent part of
+  `MDA_acq_from_GUI`) and `cancel_mda(shared_data)` (all backends; `stopMDA` used to leave a
+  pycromanager `Acquisition` running; the executor uses it too). A cancelled MDA still emits
+  `mda_acq_done_signal(True)`, so `shared_data._mdaCancelRequested` tells them apart.
+  `RTAnalysisPanel.setParams/paramsOf/functionNames`, `activate(raise_errors=)`;
+  `shared_data.rtAnalysisPanel` is the Controls dock's panel.
+- **Security:** loopback by default; `GuardMiddleware` rejects foreign `Host` headers (DNS
+  rebinding) and requires the token (`<AppData>/Glados-PycroManager/api_token`) for any
+  cross-origin browser request, else a website could drive the stage. Discovery file
+  `api_runtime.json` (url + token) is what `connect()` in all clients reads.
+- **Responses carry `X-Glados-Seq`** (event seq at request start); clients' `wait_for`
+  resumes from it so `run_mda(); wait_for("mda.finished")` cannot miss a fast run.
+- **Clients:** `api/client.py` (stdlib + numpy only, copyable), `clients/matlab/+glados/Client.m`
+  (matlab.net.http, long-poll events; JSON bodies must go via `MessageBody.Payload` bytes,
+  since `Data` is JSON-encoded again, and path segments must not be pre-encoded),
+  `api/static/glados.js`. The web console (`api/static/console.js`) lists the operations
+  its tabs cover in `CURATED`; `tests/test_api_console_coverage.py` fails for a route
+  without a control.
+- **Headless** (`python -m glados_pycromanager.api.headless --demo`) is boilerplate:
+  `HeadlessContext` serves hardware/snap/signals/events; live/MDA/recipes/RT/napari are 501.
+  It must set `AA_ShareOpenGLContexts` and import `Shared_data` before the `QCoreApplication`.
+- uvicorn runs on a socket `ApiServer` binds itself (so a taken port raises in `start()`;
+  uvicorn would `sys.exit` inside its thread) with `ws="websockets-sansio"`.
+Tests: `tests/test_api_*.py` (`test_api_server_real_core.py` runs the demo core + real
+uvicorn + the Python client). `TestClient` reports its peer as `testclient`, not loopback:
+pass `client=("127.0.0.1", ...)` where that matters (`/exec`).
+
 ### Persisted GUI state — `utils.CustomMainWindow.save_state_*`
 
 `save_state_MDA` iterates `vars(self)` and writes every attribute into
@@ -1429,6 +1500,18 @@ therefore default to no faulthandler; `make run FAULTHANDLER=1` opts back in for
 JVM-free debugging run.
 
 `utils.set_up_logger()` writes log files into the AppData directory. Both stdlib `logging` and `loguru` are used; prefer `logging` for consistency with existing code.
+
+**An exception escaping a Qt slot kills the app unless a custom `sys.excepthook` is
+installed** — PyQt5 then aborts the process (exit 127, after printing `WARNING: Traceback ...`,
+with nothing in the Glados log). napari's `@thread_worker` re-raises a worker's exception in
+exactly such a slot whenever no `errored` handler is connected, so before 2026-12-01 any
+failed MDA (e.g. "Expected images did not arrive in circular buffer") closed Glados.
+`GUI_napari.main()` now calls `observability.exception_hook.install_exception_hooks()` right
+after `set_up_logger()` (written in Phase 10.13 but never wired), which logs "Uncaught
+exception" instead. `run_MILCoreAcquisition_worker` also catches and logs its own exceptions
+(its `finally` still reports a failed MDA). New thread workers should do the same rather than
+rely on the hook. The napari-plugin path does not install it (napari's own hook applies there).
+Pinned by `test_mda_cancel_pycromanager.py::test_a_raising_thread_worker_kills_the_app_unless_the_hook_is_installed`.
 
 RT-analysis nodes that opt into subprocess isolation (`"__runInSubprocess__": True`, see `AnalysisProcess_customFunction` in `GUI/AnalysisClass.py`) run in a `multiprocessing` `spawn`ed child process with its own, separately-initialized root logger — `set_up_logger()`/`set_log_level()` in the main process cannot reach it. The child is given the Adv.-settings log level at spawn time (`log_level` kwarg into `_subprocess_analysis_worker`, applied via `logging.basicConfig`); a later change to the Adv. settings while such a node is running is pushed live through the same `control_in_queue` used for Performance Mode profiling (`__set_log_level__:<LEVEL>` sentinel, sent via `AnalysisProcess_customFunction.update_log_level()`, called from every entry in `shared_data.RTAnalysisQueuesThreads` in `utils.py`'s advanced-settings save handler).
 

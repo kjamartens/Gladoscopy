@@ -1387,6 +1387,10 @@ class napariHandler:
         benchmarked and rejected (see docs/bench-live-display.md). A frame is
         dropped for any consumer that has not yet finished the previous one.
         """
+        #External API: newest-frame slot and (rate-limited) frame event
+        if getattr(self.shared_data, 'api_events', None) is not None:
+            from glados_pycromanager.api.hooks import on_frame
+            on_frame(self.shared_data, image, metadata, self.liveOrMda)
         #Queue for visualisation of the data
         if len(visualisation_queue) < 1:
             visualisation_queue.append([image,metadata]) 
@@ -2275,24 +2279,15 @@ class napariHandler:
                         logging.info("Finished MDA!")
                     else: #Pycromanager backend, either JAVA or Python
                         from pycromanager import Acquisition
-                        if shared_data.config.mda_config.backend_method == 'saved':
-                            logging.debug(f"Starting mda acq at location %s,%s",savefolder,savename)
-                            with Acquisition(directory=savefolder, name=savename, show_display=showdisplay,napari_viewer=napariViewer, image_saved_fn = self.grab_image_liveVisualisation_and_liveAnalysis_savedFn ) as acq: #type:ignore
-                                self.shared_data._mdaModeAcqData = acq
-                                events = self.shared_data._mdaModeParams
-                                acq.acquire(events)
-                        elif shared_data._headless and shared_data.backend == 'Python':
-                            logging.debug(f"Starting mda acq at location %s,%s",savefolder,savename)
-                            with Acquisition(directory=savefolder, name=savename,image_process_fn = self.grab_image_liveVisualisation_and_liveAnalysis, show_display=showdisplay, napari_viewer=napariViewer) as acq: #type:ignore
-                                self.shared_data._mdaModeAcqData = acq
-                                events = self.shared_data._mdaModeParams
-                                acq.acquire(events)
+                        acq_kwargs = dict(directory=savefolder, name=savename,
+                                          show_display=showdisplay, napari_viewer=napariViewer)
+                        if (shared_data.config.mda_config.backend_method != 'saved'
+                                and shared_data._headless and shared_data.backend == 'Python'):
+                            acq_kwargs['image_process_fn'] = self.grab_image_liveVisualisation_and_liveAnalysis
                         else:
-                            logging.debug(f"Starting mda acq at location %s,%s",savefolder,savename)
-                            with Acquisition(directory=savefolder, name=savename, show_display=showdisplay, napari_viewer=napariViewer,image_saved_fn = self.grab_image_liveVisualisation_and_liveAnalysis_savedFn) as acq: #type:ignore
-                                self.shared_data._mdaModeAcqData = acq
-                                events = self.shared_data._mdaModeParams
-                                acq.acquire(events)
+                            acq_kwargs['image_saved_fn'] = self.grab_image_liveVisualisation_and_liveAnalysis_savedFn
+                        logging.debug("Starting mda acq at location %s,%s", savefolder, savename)
+                        acq = self._run_pycromanager_mda(Acquisition, acq_kwargs)
 
                     self.shared_data.mdaMode = False
                     self.acqstate = False #End the MDA acq state
@@ -2311,6 +2306,11 @@ class napariHandler:
 
                 #We clean up, removing all LiveAcqShouldBeRemoved folders in /Temp:
                 cleanUpTemporaryFiles(shared_data=self.shared_data)
+        except Exception:
+            # Log it here, never let it leave the worker: napari's @thread_worker
+            # re-raises a worker's exception on the GUI thread, which aborted the
+            # whole app. The finally below still reports a failed MDA.
+            logging.exception('%s acquisition worker failed', self.liveOrMda)
         finally:
             # Safety net: if run_mda() or an Acquisition raised, the in-branch
             # _stop_frame_ring_consumer() never ran and the consumer thread would
@@ -2322,6 +2322,42 @@ class napariHandler:
             if not mda_done_reported:
                 self._report_failed_mda(parent)
             self._worker_stopped_event.set()
+
+    def _run_pycromanager_mda(self, Acquisition, acq_kwargs):
+        """Run the current MDA plan as one pycromanager `Acquisition`; returns it.
+
+        A Stop (`MDAGlados.cancel_mda`) can land at any point of this, and two
+        of those points used to turn a cancel into a failed MDA:
+
+        - **before `acquire()`**: the abort finishes the acquisition, so
+          `acquire()` then raises `AcqAlreadyCompleteException`. The plan is
+          therefore materialised *before* the Acquisition exists (converting a
+          10k-event plan takes long enough to be hit by an early Stop), and a
+          cancel already requested skips `acquire()` altogether.
+        - **while the engine waits on the camera**: pycromanager's Python engine
+          raises "Expected images did not arrive in circular buffer" when the
+          camera sequence stops before it has seen the abort.
+
+        So once a cancel was requested, an exception out of the acquisition is
+        logged and the run ends as a cancelled one; without a cancel it is a
+        real failure and propagates.
+        """
+        shared_data = self.shared_data
+        events = shared_data._mdaModeParams
+        acq = None
+        try:
+            with Acquisition(**acq_kwargs) as acq:  # type:ignore
+                shared_data._mdaModeAcqData = acq
+                if getattr(shared_data, '_mdaCancelRequested', False):
+                    logging.info('MDA cancelled before it started acquiring')
+                else:
+                    acq.acquire(events)
+        except Exception as exc:
+            if not getattr(shared_data, '_mdaCancelRequested', False):
+                raise
+            logging.warning('MDA cancelled; the acquisition engine reported while stopping: %s: %s',
+                            type(exc).__name__, exc)
+        return acq
 
     def _report_failed_mda(self, parent):
         """The MDA branch exited without reporting: undo the mode and say so."""
