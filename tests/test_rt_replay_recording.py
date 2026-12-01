@@ -204,6 +204,7 @@ SHIPPED_NODES = {
     'EndAtFrame': ('EndAtFrame', False),
     'LaserAdjustment': ('laser_adjustment', False),
     'pSMLM_live_precision': ('pSMLM_live_precision', True),
+    'SMLM_ZFocusLock': ('smlm_zfocus_lock', False),
 }
 
 

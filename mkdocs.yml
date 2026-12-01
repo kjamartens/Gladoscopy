@@ -63,6 +63,7 @@ nav:
       - Controls: user-guide/controls.md
       - Multi-D acquisition: user-guide/mda.md
       - Autonomous microscopy: user-guide/autonomous.md
+      - SMLM z focus lock: user-guide/focus-lock.md
       - Troubleshooting: user-guide/troubleshooting.md
   - Developer guide:
       - Writing nodes: developer/writing-nodes.md
