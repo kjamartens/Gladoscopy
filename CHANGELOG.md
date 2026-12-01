@@ -74,6 +74,9 @@ Changes since May 2026. Design notes and per-step decisions from this period are
 
 ### Fixed
 
+- The MDA time/z sliders now match the acquisition when consecutive MDAs differ in size
+  (e.g. 4000 then 10400 frames used to stay at 4000). The same napari fix applies to album
+  mode and any other layer whose data changes size.
 - Glados no longer closes when an acquisition fails: an exception from a background worker used
   to abort the whole app (PyQt5 kills the process on an unhandled exception in a slot). Stopping
   a Python- or Java-backend MDA is now a cancel, whenever it lands: before the acquisition

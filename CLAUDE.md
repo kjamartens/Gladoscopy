@@ -620,6 +620,20 @@ of delete + `add_image` (napari's controls, sliders and GL texture are the ~2 s)
 different ndim still replaces the layer (see the Album note: ndim is fixed at creation).
 `warm_up_napari_image_layer` adds and removes a hidden tiny layer at startup-ready to pay
 napari's first-image-layer cost early. Tests: `tests/test_mda_layer_build.py`.
+**Re-pointing needs `GUI/napari_extent_patch.py` (2026-12-01).** Under `NAPARI_ASYNC=1`,
+napari 0.7.0's `Layer.refresh()` only emits `events.reload` and leaves the layer's cached
+`extent` stale until the async slice lands, but `layer.data = x` fires `events.data` →
+`ViewerModel._on_layers_change` → `dims.range` right away, from that stale extent. Nothing
+recomputes the dims afterwards. So a 4000-frame MDA followed by a 10400-frame one left the
+layer holding 10400 frames with the time slider ending at 4000 (reproduced in the app via the
+API: `layers()` shape vs `/napari/dims` nsteps). `install_extent_patch()` wraps
+`Layer._update_dims` (every layer type's data setter calls it before `events.data`) to call
+`Layer._clear_extent()`, which also drops the `LayerList`'s cached ranges via
+`events._extent_augmented`. Installed next to `install_layer_list_patches()` in
+`InitateNapariUI` and the plugin `MainWidget`, so it also covers album growth, live ROI
+changes, RT nodes and the API. A bare `ViewerModel` does **not** reproduce it: its slicer is
+sync unless `_layer_slicer._force_sync = False`, and a sync reload clears the extent first.
+Tests: `tests/test_napari_extent_patch.py` (pins the unpatched napari behaviour too).
 **The end-of-MDA backfill fills around the cursor.** `_backfill_missing_slices(...,
 cursor=, on_current_slice_filled=)` re-sorts the remaining slices by L1 distance to
 `viewer.dims.current_step` (only when the cursor moved), and `_finalise_mda_layer`

@@ -779,6 +779,8 @@ def _build_mda_layer(shared_data, viewer, layer_name, colormap, frame_shape, dty
 
     if old_layer is not None and old_layer.ndim == len(expected):
         logging.info('Re-pointing layer %r at a new %s store', layer_name, expected)
+        # The dims sliders only follow a different-sized store because of
+        # napari_extent_patch (async napari recomputes dims from a stale extent).
         old_layer.data = store
         layer = old_layer
     else:

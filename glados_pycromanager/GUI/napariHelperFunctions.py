@@ -264,6 +264,9 @@ def InitateNapariUI(napariViewer):
     # Thumbnails instead of a permanent spinner while an acquisition re-slices.
     from glados_pycromanager.GUI.napari_layer_list import install_layer_list_patches
     install_layer_list_patches()
+    # Dims sliders follow a layer whose data changes shape (e.g. a bigger MDA).
+    from glados_pycromanager.GUI.napari_extent_patch import install_extent_patch
+    install_extent_patch()
     #Set title, icon
     napariViewer.title="GladOS - napari"
     # Set the window icon
