@@ -57,6 +57,9 @@ dependencies = [
     "psutil==7.0.0",
     "pydantic==2.12.5",
     "diplib==3.6.0",
+    # Vectorial PSF fitting for the SMLM z focus lock and scripts/estimate_psf_aberrations.py
+    # (imported on use; smlm_psf/vf.py works around 0.3.4's missing set_theta).
+    "vectorfit-py==0.3.4",
     # Start Menu shortcuts with a taskbar AppUserModelID (glados_pycromanager/shortcuts.py).
     "pywin32>=306; sys_platform == 'win32'",
     # The external control API (glados_pycromanager/api): HTTP + WebSocket server.

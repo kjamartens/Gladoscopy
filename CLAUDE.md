@@ -1220,6 +1220,76 @@ in `nena_frc_live.py` are `nogil=True`. Frame numbers prefer MM's `ImageNumber` 
 frames) over `Axes['time']`; a backwards jump restarts the estimator. numba/pyfftw/finufft/pyarrow/scikit-learn were
 installed into `.venv` for this but are **not** in `pyproject.toml`.
 
+**SMLM z focus lock (`Real_Time_Analysis/SMLM_ZFocusLock.py` + `Real_Time_Analysis/smlm_psf/`).**
+It fits every blink with a vectorial PSF that includes FOV-averaged Zernikes, and moves the focus
+stage. The PSF comes from `scripts/estimate_psf_aberrations.py`, which works on a z-sweep movie and
+writes `<movie>_psf.json` and `_report.png`. The user guide is `docs/user-guide/focus-lock.md`.
+
+- **Package layout**
+  - `smlm_psf/` is a subpackage, so discovery never imports it as a node; a test pins that.
+  - Import it package-qualified only: the node file is also loaded under its bare stem.
+  - All PSF maths goes through **`vectorfit_py`** (pinned `vectorfit-py==0.3.4`, the user co-authored
+    it). `smlm_psf/vf.py` is the only module that imports it.
+- **Workarounds for 0.3.4's binding gaps (all in `vf.py`)**
+  - There is no `set_theta`. `_writable_theta` makes a ctypes view of the C++ theta buffer
+    (`fitter.theta()` itself is read-only), and `_set_theta` checks each write by reading it back.
+  - `update()` with `NiterMax=0` evaluates mu at the written theta. `mu_at` relies on this, and
+    `_self_check_mu` verifies it once.
+  - `init()` (the phasor start) is never called. `default_start` writes a start directly, which gives
+    an identical mu and is 3.3x faster.
+  - `dmudtheta()` cannot be converted (`npView<double,5>` is not registered), so derivatives with
+    respect to the Zernikes are central finite differences of `mu_at`.
+  - The C++ code prints to fd 1, which `native_stdout_silenced()` mutes. Set
+    `GLADOS_VECTORFIT_VERBOSE=1` to see the output.
+- **Conventions**
+  - `theta[:,0]` is the ROI **row** offset in nm, and `[:,1]` is the column. `roixy` is 1-based
+    (row, col).
+  - z uses vectorfit's 'stage' convention. Only 6 Zernikes are available: (2,±2), (2,0), (3,±1) and
+    (4,0). Defocus (2,0) is never fitted.
+- **Fitting without astigmatism (PSF(z) ≈ PSF(−z))**
+  - `fit_two_branch` fits each spot from the best z≥0 and the best z<0 of a coarse scan against a
+    cached PSF stack (`psf_stack`, `coarse_z_scan`). ΔLL between the two branches is the sign evidence.
+  - Starting from z=0 instead leaves vectorfit stuck.
+- **Retrieval (`aberration_retrieval.py`)**
+  - It alternates local fits with a **profiled LM step on the shared Zernikes** (and the bead
+    diameter): a Schur complement over the per-spot Fisher blocks. The local parameters are taken
+    to be at their optimum (zero own gradient). A Newton step on them made every trial worse,
+    even at lambda 1e12, because for spots near focus H_ll is near-singular in z. This was the
+    real-data "never converges" bug: the Zernikes stayed at 0.
+  - **Beads are modelled** (`stack_model.py`). A point model fits a big bead's wide focus as ±300 nm
+    defocus. So the local fits run against a cubic z-spline of a vectorfit PSF stack (27 px,
+    10 nm steps), convolved in 3-D Fourier space with a uniform sphere. Sub-pixel shift is a
+    Fourier phase ramp, so the Jacobian is analytic. This is 3x faster than vectorfit's own fit.
+    The diameter is fitted by default (`bead_diameter_nm=None`; a coarse scan gives the first
+    guess). The stored PSF stays point-emitter.
+    - On a real 50 nm-step sweep of beads it came out at 353 nm. A lateral Gaussian of σ 100 nm
+      fitted equally well, so read the fitted diameter as an effective blur.
+    - Spherical aberration was ruled out with and without the bead model.
+  - `ROI_NPUPIL[27]` is 70, not Vermeer's 38. With 38, a spot at 800 nm defocus was 11 % off a
+    converged reference. `FitSetup.n_pupil` overrides the pupil sampling.
+  - (z, even Zernikes) cannot be told from (−z, −even), so both starting signs are tried for 2 rounds.
+  - A robust line of fitted z against stage z gives `z_per_stage` (its sign is arbitrary) and
+    `z_focus_stage_nm`. The node converts a model-z correction into a stage move with
+    `dz_um = dz_model / z_per_stage / 1000`.
+- **Node rules**
+  - The flags are `__needsLiveCore__` True (it moves hardware through `shared_data.microscope_proxy()`)
+    and `__replayable__` False, so replay can never move the stage.
+  - It moves only while `liveMode` or `mdaMode` is on, and never while the MDA plan has a z axis.
+  - `vectorfit`'s `update()` **holds the GIL** (~1.8 ms per spot), so fitting runs in a spawned
+    subprocess, `fit_worker.FitWorker`, with one batch in flight. Batches submitted before the
+    post-move settle time are discarded.
+  - The controller (`controller.py`, pure logic) uses the signed z when |ΣΔLL| ≥ `signThreshold`.
+    Otherwise it does direction finding: it reverses when |z| grew and pauses after 3 reversals.
+- **Tests**
+  - `test_smlm_vf_adapter.py` (3 s) and `test_smlm_controller.py`, which together run 14 tests in 3.9 s.
+  - `test_smlm_movie_io.py` (1.4 s).
+  - `test_smlm_aberration_retrieval.py` (~55 s): the slowest. It recovers the simulated Zernikes
+    within 6 nm.
+  - `test_smlm_stack_model.py` (~60 s): the model matches vectorfit, the Jacobian, the bead
+    convolution, and a bead-sweep retrieval that recovers the diameter within 40 nm.
+  - `test_smlm_zfocus_lock_node.py` (~25 s): a closed loop against a fake stage. Its real-subprocess
+    test is marked `slow`.
+
 **Demo recipes for the SMLMDemoCam install** live in
 `glados_pycromanager/AutonomousMicroscopy/ExampleRecipes/` (01 simple, 02 intermediate, 03 complex,
 04 fun "nuclear pore hunt", plus a 3-plane `.pos`). They are *generated*, not hand-written:

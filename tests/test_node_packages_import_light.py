@@ -15,7 +15,9 @@ HEAVY = ['torch', 'torchvision', 'bioimageio.spec', 'bioimageio.core', 'tensorfl
          'keras', 'csbdeep', 'stardist', 'cv2', 'diplib', 'segment_anything',
          'mobile_sam', 'timm', 'scipy.signal', 'scipy.stats',
          # L2.3: dask.array (+ xarray, pandas) is ~1 s; ndtiff and pycromanager pull it in.
-         'dask.array', 'xarray', 'pandas', 'ndtiff', 'ndstorage', 'pycromanager']
+         'dask.array', 'xarray', 'pandas', 'ndtiff', 'ndstorage', 'pycromanager',
+         # SMLM z focus lock: the fitting library loads in its worker process only.
+         'vectorfit_py', 'tifffile', 'matplotlib']
 
 _PROBE = f"""
 import json, sys
