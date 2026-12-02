@@ -594,6 +594,17 @@ reusing it only on an exact match and otherwise discarding it (`mdaZarrData[laye
 creating a fresh one — the layer-shape-validation cache invalidation is what
 then makes the display path above rebuild the napari layer too, on the first
 frame of the new acquisition. Tests: `tests/test_preinit_mda_zarr_reset.py`.
+**A matching shape is not enough either**: a same-shaped store from the previous
+MDA still holds its frames, and a same-shaped layer may still display the old
+store while frames go to a new one -- the "live view shows the previous MDA" bug.
+`_create_mda_zarr` records the `_mdaModeParamsGeneration` per layer
+(`_mda_zarr_store_generation`); `_discard_mismatched_mda_zarr` also drops a store
+from an older generation, and `_layer_matches_plan(..., store=)` requires
+`layer.data is store`. `_build_mda_layer` re-points an existing layer only
+when its shape and dtype are identical; any other shape (a new XY frame size,
+more steps on an axis) removes and re-adds it -- a same-ndim re-point to another
+shape kept showing the previous MDA in practice. Tests:
+`tests/test_repeated_mda_fresh_store.py`, `tests/test_mda_layer_build.py`.
 Both reuse sites (`_preinit_mda_zarr` and the display path's layer-creation branch) now
 go through `_discard_mismatched_mda_zarr(shared_data, layer, expected_shape, dtype)`. The
 display branch used to reuse *any* existing store: after the user closed the `MDA`
@@ -615,12 +626,15 @@ went off or `_mdaModeParamsGeneration` changed meanwhile. Not on `MMCORE_PLUS` (
 `_prepare_mda_layer_for_frame`: a layer whose shape/dtype matches the plan is just marked
 validated (the pre-build leaves it unvalidated on purpose, since binning is not in the ROI);
 otherwise it builds with the frame as the seed and stamps `ZARR_WRITTEN_SLICE_KEY`.
-`_build_mda_layer` **re-points** a same-ndim existing layer (`layer.data = store`) instead
-of delete + `add_image` (napari's controls, sliders and GL texture are the ~2 s); a
-different ndim still replaces the layer (see the Album note: ndim is fixed at creation).
+`_build_mda_layer` **re-points** an existing layer of identical shape and dtype
+(`layer.data = store` + `refresh()`) instead of delete + `add_image` (napari's controls,
+sliders and GL texture are the ~2 s); any other shape replaces the layer (see above, and
+the Album note: ndim is fixed at creation).
 `warm_up_napari_image_layer` adds and removes a hidden tiny layer at startup-ready to pay
 napari's first-image-layer cost early. Tests: `tests/test_mda_layer_build.py`.
-**Re-pointing needs `GUI/napari_extent_patch.py` (2026-12-01).** Under `NAPARI_ASYNC=1`,
+**Resizing a layer by assignment needs `GUI/napari_extent_patch.py` (2026-12-01).** (The
+MDA layer itself no longer re-points to a store of another size since the identical-shape
+rule above; the patch still covers every other resized layer.) Under `NAPARI_ASYNC=1`,
 napari 0.7.0's `Layer.refresh()` only emits `events.reload` and leaves the layer's cached
 `extent` stale until the async slice lands, but `layer.data = x` fires `events.data` →
 `ViewerModel._on_layers_change` → `dims.range` right away, from that stale extent. Nothing
