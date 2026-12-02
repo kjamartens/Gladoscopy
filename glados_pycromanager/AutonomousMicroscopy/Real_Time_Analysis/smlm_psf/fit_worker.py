@@ -118,12 +118,19 @@ class FitWorker:
             self._inline_fitter = _Fitter(self.model, self.n_threads)
             self.ready = True
             return
+        import importlib
         import multiprocessing as mp
 
+        # Spawn pickles the target by module + name and checks that the name
+        # resolves to this very function. Plugins > Reload (and its tests) purge
+        # node-folder modules from sys.modules, after which the lookup re-imports
+        # a new fit_worker and pickling fails ("not the same object"). Resolve the
+        # target through the module currently registered instead.
+        target = importlib.import_module(__name__)._worker_main
         ctx = mp.get_context('spawn')
         self._in_q = ctx.Queue()
         self._out_q = ctx.Queue()
-        self._proc = ctx.Process(target=_worker_main, name='glados-zlock-fit', daemon=True,
+        self._proc = ctx.Process(target=target, name='glados-zlock-fit', daemon=True,
                                  args=(self._in_q, self._out_q, model_to_dict(self.model),
                                        self.n_threads))
         self._proc.start()
