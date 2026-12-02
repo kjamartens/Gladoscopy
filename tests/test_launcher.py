@@ -249,9 +249,10 @@ def test_second_launch_activates_the_first(qt_app, monkeypatch):
     assert server.listen()
     thread, result = _ask_in_thread(name)
     _serve_until(qt_app, thread)
-    for _ in range(50):  # the "activate" line can land just after the client returns
-        if activated:
-            break
+    # The "activate" line can land just after the client returns. 0.5 s was too
+    # short on a loaded GitHub runner (the client had already reported ACTIVATED).
+    deadline = time.monotonic() + 5.0
+    while not activated and time.monotonic() < deadline:
         qt_app.processEvents()
         time.sleep(0.01)
     assert result['outcome'] == single_instance.ACTIVATED

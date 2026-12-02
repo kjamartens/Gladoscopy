@@ -68,6 +68,7 @@ from glados_pycromanager.GUI.slack_settings_dialog import (
     apply_to_shared_data as _apply_slack_settings,
 )
 from glados_pycromanager.GUI.napari_bridge import get_bridge
+from glados_pycromanager.api.events import publish as api_publish
 
 
 def _replace_visualisation_layer(shared_data, layerType, layerName, colormap):
@@ -604,6 +605,8 @@ class FlowchartExecutorMixin:
         node.status = 'error'
         reason = f"Node '{getattr(node, 'name', node)}' failed: {message}"
         logging.error(reason)
+        api_publish(self.shared_data, 'recipe', 'node',
+                    name=getattr(node, 'name', str(node)), status='error', message=str(message))
         try:
             self.shared_data.warningErrorInfoInfo['Info']['Other'] = [reason]
         except (AttributeError, KeyError, TypeError):
@@ -617,6 +620,8 @@ class FlowchartExecutorMixin:
         (``_beginRun``) clears ``_runAborted``.
         """
         logging.warning('Autonomous run stopped: %s', reason)
+        api_publish(self.shared_data, 'recipe', 'run_aborted', reason=str(reason),
+                    user_requested=bool(user_requested))
         self._runAborted = True
         self._runGeneration = self.currentRunGeneration() + 1
         self.fullRunOngoing = False
@@ -642,18 +647,8 @@ class FlowchartExecutorMixin:
     def _cancelRunningAcquisition(self):
         """Cancel the MDA in flight, on whichever backend runs it. Its worker
         still reports done; the aborted run then refuses the downstream start."""
-        shared_data = self.shared_data
-        if not getattr(shared_data, 'mdaMode', False):
-            return
-        try:
-            if shared_data.MILcore.MI() == MIL.MicroscopeInstance.MMCORE_PLUS:
-                shared_data.MILcore.core.mda.cancel()
-            else:
-                acq = getattr(shared_data, '_mdaModeAcqData', None)
-                if acq is not None:
-                    acq.abort()
-        except Exception:
-            logging.exception('Cancelling the running acquisition failed')
+        from glados_pycromanager.Core.MDAGlados import cancel_mda
+        cancel_mda(self.shared_data)
 
     def _beginRun(self, label):
         """Gate for every run button. Returns False (and says why) while a full
@@ -668,6 +663,7 @@ class FlowchartExecutorMixin:
             return False
         self._runAborted = False
         self._runGeneration = self.currentRunGeneration() + 1
+        api_publish(self.shared_data, 'recipe', 'run_started', label=label)
         return True
 
     def currentRunGeneration(self):
@@ -687,10 +683,13 @@ class FlowchartExecutorMixin:
         nrPositions = self.fullRunPositions['nrPositions']
         if self.fullRunCurrentPos+1 < nrPositions:
             logging.info('Just did position %d/%d, continuing', self.fullRunCurrentPos+1, nrPositions)
+            api_publish(self.shared_data, 'recipe', 'position_done',
+                        index=self.fullRunCurrentPos, total=nrPositions)
             self.fullRunCurrentPos += 1
             self.startNewScoreAcqAtPos()
         else:
             logging.info('All done! Did %d/%d positions', self.fullRunCurrentPos+1, nrPositions)
+            api_publish(self.shared_data, 'recipe', 'run_finished', positions=nrPositions)
             self.fullRunOngoing = False
             self.singleRunOngoing = False
             try:
@@ -918,6 +917,8 @@ class FlowchartExecutorMixin:
         """
         #This finishedEmit needs to be at the start of this function :) 
         self.finishedEmits(node)
+        api_publish(self.shared_data, 'recipe', 'region_finished', region='acquisition',
+                    full_run=bool(self.fullRunOngoing))
         logging.debug("End Acquiring----------------------------------------------------------")
         if self.fullRunOngoing:
             self._advanceToNextPosition()
@@ -958,6 +959,8 @@ class FlowchartExecutorMixin:
     
         logging.debug('Initialisation finished fully!')
         node.status = 'finished'
+        api_publish(self.shared_data, 'recipe', 'region_finished', region='initialisation',
+                    full_run=bool(self.fullRunOngoing))
         #Find the acqStart node:
         scoringStartNode = None
         flowChart = self
@@ -1058,6 +1061,8 @@ class FlowchartExecutorMixin:
             None
         """
         self.finishedEmits(node)
+        api_publish(self.shared_data, 'recipe', 'region_finished', region='scoring',
+                    full_run=bool(self.fullRunOngoing))
         #Find the nodes that are connected downstream of this:
         try:
             data = {}

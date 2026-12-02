@@ -327,6 +327,24 @@ checkbox otherwise reads/writes the backend-appropriate config field
 matching `register_resilient_*` function on toggle
 (`_onZWaitForSettleToggled`) — no app restart needed for either backend.
 
+**Stopping a pycromanager-backend MDA (2026-12-01).** Stop → `MDAGlados.cancel_mda`
+sets `_mdaCancelRequested`, then `acq.abort()` **and** `acq.mark_finished()`: pycromanager's
+`abort()` clears the Acquisition's event queue, sentinel included, so a Stop before its event
+thread took the `None` hung `await_completion()` forever (reproduced at ~0.05 s). The worker
+runs the Acquisition through `napariHandler._run_pycromanager_mda`, which reads
+`_mdaModeParams` *before* constructing it (a 10k-event conversion is a wide window), skips
+`acquire()` if a cancel is already flagged (else `AcqAlreadyCompleteException`), and once a
+cancel is flagged logs any engine exception as a cancel — the Python engine raises
+"Expected images did not arrive in circular buffer" whenever the camera sequence stops before
+it sees the abort (its pop loop checks `is_abort_requested()` only per iteration). Without a
+cancel the exception is a real failure. Every MDA start site calls `_reset_mda_cancel_state`
+(clears the flag and `_mdaModeAcqData`; a stale flag would make the next run skip itself).
+Note also: on abort the engine returns from `acquire_images` **without stopping the camera**;
+the worker's post-`with` `stop_sequence_acquisition()` is what stops it. Repro without the
+GUI: `start_headless(..., python_backend=True)` on `MMConfig_demo.cfg` from
+`C:\Program Files\Micro-Manager-2.0` works on the dev laptop.
+Tests: `tests/test_mda_cancel_pycromanager.py`.
+
 MIL also exposes the **circular-buffer / continuous-sequence primitives** (T-C1):
 `start_continuous_sequence_acquisition(interval_ms=0)`, `is_sequence_running()`,
 `get_remaining_image_count()`, `pop_next_image_and_metadata()`,
@@ -576,6 +594,17 @@ reusing it only on an exact match and otherwise discarding it (`mdaZarrData[laye
 creating a fresh one — the layer-shape-validation cache invalidation is what
 then makes the display path above rebuild the napari layer too, on the first
 frame of the new acquisition. Tests: `tests/test_preinit_mda_zarr_reset.py`.
+**A matching shape is not enough either**: a same-shaped store from the previous
+MDA still holds its frames, and a same-shaped layer may still display the old
+store while frames go to a new one -- the "live view shows the previous MDA" bug.
+`_create_mda_zarr` records the `_mdaModeParamsGeneration` per layer
+(`_mda_zarr_store_generation`); `_discard_mismatched_mda_zarr` also drops a store
+from an older generation, and `_layer_matches_plan(..., store=)` requires
+`layer.data is store`. `_build_mda_layer` re-points an existing layer only
+when its shape and dtype are identical; any other shape (a new XY frame size,
+more steps on an axis) removes and re-adds it -- a same-ndim re-point to another
+shape kept showing the previous MDA in practice. Tests:
+`tests/test_repeated_mda_fresh_store.py`, `tests/test_mda_layer_build.py`.
 Both reuse sites (`_preinit_mda_zarr` and the display path's layer-creation branch) now
 go through `_discard_mismatched_mda_zarr(shared_data, layer, expected_shape, dtype)`. The
 display branch used to reuse *any* existing store: after the user closed the `MDA`
@@ -597,11 +626,28 @@ went off or `_mdaModeParamsGeneration` changed meanwhile. Not on `MMCORE_PLUS` (
 `_prepare_mda_layer_for_frame`: a layer whose shape/dtype matches the plan is just marked
 validated (the pre-build leaves it unvalidated on purpose, since binning is not in the ROI);
 otherwise it builds with the frame as the seed and stamps `ZARR_WRITTEN_SLICE_KEY`.
-`_build_mda_layer` **re-points** a same-ndim existing layer (`layer.data = store`) instead
-of delete + `add_image` (napari's controls, sliders and GL texture are the ~2 s); a
-different ndim still replaces the layer (see the Album note: ndim is fixed at creation).
+`_build_mda_layer` **re-points** an existing layer of identical shape and dtype
+(`layer.data = store` + `refresh()`) instead of delete + `add_image` (napari's controls,
+sliders and GL texture are the ~2 s); any other shape replaces the layer (see above, and
+the Album note: ndim is fixed at creation).
 `warm_up_napari_image_layer` adds and removes a hidden tiny layer at startup-ready to pay
 napari's first-image-layer cost early. Tests: `tests/test_mda_layer_build.py`.
+**Resizing a layer by assignment needs `GUI/napari_extent_patch.py` (2026-12-01).** (The
+MDA layer itself no longer re-points to a store of another size since the identical-shape
+rule above; the patch still covers every other resized layer.) Under `NAPARI_ASYNC=1`,
+napari 0.7.0's `Layer.refresh()` only emits `events.reload` and leaves the layer's cached
+`extent` stale until the async slice lands, but `layer.data = x` fires `events.data` →
+`ViewerModel._on_layers_change` → `dims.range` right away, from that stale extent. Nothing
+recomputes the dims afterwards. So a 4000-frame MDA followed by a 10400-frame one left the
+layer holding 10400 frames with the time slider ending at 4000 (reproduced in the app via the
+API: `layers()` shape vs `/napari/dims` nsteps). `install_extent_patch()` wraps
+`Layer._update_dims` (every layer type's data setter calls it before `events.data`) to call
+`Layer._clear_extent()`, which also drops the `LayerList`'s cached ranges via
+`events._extent_augmented`. Installed next to `install_layer_list_patches()` in
+`InitateNapariUI` and the plugin `MainWidget`, so it also covers album growth, live ROI
+changes, RT nodes and the API. A bare `ViewerModel` does **not** reproduce it: its slicer is
+sync unless `_layer_slicer._force_sync = False`, and a sync reload clears the extent first.
+Tests: `tests/test_napari_extent_patch.py` (pins the unpatched napari behaviour too).
 **The end-of-MDA backfill fills around the cursor.** `_backfill_missing_slices(...,
 cursor=, on_current_slice_filled=)` re-sorts the remaining slices by L1 distance to
 `viewer.dims.current_step` (only when the cursor moved), and `_finalise_mda_layer`
@@ -1175,6 +1221,76 @@ in `nena_frc_live.py` are `nogil=True`. Frame numbers prefer MM's `ImageNumber` 
 frames) over `Axes['time']`; a backwards jump restarts the estimator. numba/pyfftw/finufft/pyarrow/scikit-learn were
 installed into `.venv` for this but are **not** in `pyproject.toml`.
 
+**SMLM z focus lock (`Real_Time_Analysis/SMLM_ZFocusLock.py` + `Real_Time_Analysis/smlm_psf/`).**
+It fits every blink with a vectorial PSF that includes FOV-averaged Zernikes, and moves the focus
+stage. The PSF comes from `scripts/estimate_psf_aberrations.py`, which works on a z-sweep movie and
+writes `<movie>_psf.json` and `_report.png`. The user guide is `docs/user-guide/focus-lock.md`.
+
+- **Package layout**
+  - `smlm_psf/` is a subpackage, so discovery never imports it as a node; a test pins that.
+  - Import it package-qualified only: the node file is also loaded under its bare stem.
+  - All PSF maths goes through **`vectorfit_py`** (pinned `vectorfit-py==0.3.4`, the user co-authored
+    it). `smlm_psf/vf.py` is the only module that imports it.
+- **Workarounds for 0.3.4's binding gaps (all in `vf.py`)**
+  - There is no `set_theta`. `_writable_theta` makes a ctypes view of the C++ theta buffer
+    (`fitter.theta()` itself is read-only), and `_set_theta` checks each write by reading it back.
+  - `update()` with `NiterMax=0` evaluates mu at the written theta. `mu_at` relies on this, and
+    `_self_check_mu` verifies it once.
+  - `init()` (the phasor start) is never called. `default_start` writes a start directly, which gives
+    an identical mu and is 3.3x faster.
+  - `dmudtheta()` cannot be converted (`npView<double,5>` is not registered), so derivatives with
+    respect to the Zernikes are central finite differences of `mu_at`.
+  - The C++ code prints to fd 1, which `native_stdout_silenced()` mutes. Set
+    `GLADOS_VECTORFIT_VERBOSE=1` to see the output.
+- **Conventions**
+  - `theta[:,0]` is the ROI **row** offset in nm, and `[:,1]` is the column. `roixy` is 1-based
+    (row, col).
+  - z uses vectorfit's 'stage' convention. Only 6 Zernikes are available: (2,±2), (2,0), (3,±1) and
+    (4,0). Defocus (2,0) is never fitted.
+- **Fitting without astigmatism (PSF(z) ≈ PSF(−z))**
+  - `fit_two_branch` fits each spot from the best z≥0 and the best z<0 of a coarse scan against a
+    cached PSF stack (`psf_stack`, `coarse_z_scan`). ΔLL between the two branches is the sign evidence.
+  - Starting from z=0 instead leaves vectorfit stuck.
+- **Retrieval (`aberration_retrieval.py`)**
+  - It alternates local fits with a **profiled LM step on the shared Zernikes** (and the bead
+    diameter): a Schur complement over the per-spot Fisher blocks. The local parameters are taken
+    to be at their optimum (zero own gradient). A Newton step on them made every trial worse,
+    even at lambda 1e12, because for spots near focus H_ll is near-singular in z. This was the
+    real-data "never converges" bug: the Zernikes stayed at 0.
+  - **Beads are modelled** (`stack_model.py`). A point model fits a big bead's wide focus as ±300 nm
+    defocus. So the local fits run against a cubic z-spline of a vectorfit PSF stack (27 px,
+    10 nm steps), convolved in 3-D Fourier space with a uniform sphere. Sub-pixel shift is a
+    Fourier phase ramp, so the Jacobian is analytic. This is 3x faster than vectorfit's own fit.
+    The diameter is fitted by default (`bead_diameter_nm=None`; a coarse scan gives the first
+    guess). The stored PSF stays point-emitter.
+    - On a real 50 nm-step sweep of beads it came out at 353 nm. A lateral Gaussian of σ 100 nm
+      fitted equally well, so read the fitted diameter as an effective blur.
+    - Spherical aberration was ruled out with and without the bead model.
+  - `ROI_NPUPIL[27]` is 70, not Vermeer's 38. With 38, a spot at 800 nm defocus was 11 % off a
+    converged reference. `FitSetup.n_pupil` overrides the pupil sampling.
+  - (z, even Zernikes) cannot be told from (−z, −even), so both starting signs are tried for 2 rounds.
+  - A robust line of fitted z against stage z gives `z_per_stage` (its sign is arbitrary) and
+    `z_focus_stage_nm`. The node converts a model-z correction into a stage move with
+    `dz_um = dz_model / z_per_stage / 1000`.
+- **Node rules**
+  - The flags are `__needsLiveCore__` True (it moves hardware through `shared_data.microscope_proxy()`)
+    and `__replayable__` False, so replay can never move the stage.
+  - It moves only while `liveMode` or `mdaMode` is on, and never while the MDA plan has a z axis.
+  - `vectorfit`'s `update()` **holds the GIL** (~1.8 ms per spot), so fitting runs in a spawned
+    subprocess, `fit_worker.FitWorker`, with one batch in flight. Batches submitted before the
+    post-move settle time are discarded.
+  - The controller (`controller.py`, pure logic) uses the signed z when |ΣΔLL| ≥ `signThreshold`.
+    Otherwise it does direction finding: it reverses when |z| grew and pauses after 3 reversals.
+- **Tests**
+  - `test_smlm_vf_adapter.py` (3 s) and `test_smlm_controller.py`, which together run 14 tests in 3.9 s.
+  - `test_smlm_movie_io.py` (1.4 s).
+  - `test_smlm_aberration_retrieval.py` (~55 s): the slowest. It recovers the simulated Zernikes
+    within 6 nm.
+  - `test_smlm_stack_model.py` (~60 s): the model matches vectorfit, the Jacobian, the bead
+    convolution, and a bead-sweep retrieval that recovers the diameter within 40 nm.
+  - `test_smlm_zfocus_lock_node.py` (~25 s): a closed loop against a fake stage. Its real-subprocess
+    test is marked `slow`.
+
 **Demo recipes for the SMLMDemoCam install** live in
 `glados_pycromanager/AutonomousMicroscopy/ExampleRecipes/` (01 simple, 02 intermediate, 03 complex,
 04 fun "nuclear pore hunt", plus a 3-plane `.pos`). They are *generated*, not hand-written:
@@ -1203,6 +1319,59 @@ The shim puts the *repo root* on `sys.path`, not `GUI/`, so a bare sibling impor
 (and needed where the modules import each other). Beware ones wrapped in
 `except ImportError: pass` — `Shared_data.on_warningErrorInfoInfo_changed` silently
 never refreshed the node warning/error overview that way.
+
+### External API — `glados_pycromanager/api/`
+
+HTTP + WebSocket control of a running Glados (FastAPI + uvicorn, pinned in `pyproject.toml`),
+off unless `api_config.enabled` / `--api` / `--api-port`. `GUI_napari._start_external_api`
+starts it from `_on_startup_ready`; `stop_api` runs on `aboutToQuit` **before**
+`_stop_microscope_service` (in-flight requests may wait on the owner thread). User guide:
+`docs/developer/external-api.md`. Rules:
+- **It is one more caller of the threading plumbing, nothing new.** Handlers are sync `def`s
+  on FastAPI's pool; hardware via `ctx.mil()` (= `microscope_proxy()`) or `ctx.on_owner(fn)`
+  for multi-call jobs (snap + get_image); GUI/napari/nodz via `ctx.gui_call` (napari bridge,
+  `wait=True`). Event and frame-stream endpoints are `async` so waiting clients hold no worker.
+  `api/ops/` is transport-free; `api/routes/` are thin wrappers.
+- **Flip `liveMode` on the GUI thread.** `MMcontrols.setLiveModeOnGuiThread` /
+  `runWithLiveModePaused` (exposure field and API exposure/ROI writes): flipping it from a
+  worker thread raced `stopLiveModeVisualisation` (`visualisation_worker` still None) and
+  once took the whole app down.
+- **Hooks** publish into `shared_data.api_events` (an `EventBus`, None when off, so every hook
+  is one `getattr`): `api.events.publish(...)` in recipes (`nodeRan`, `finishedEmits`,
+  `_nodeFailed`, `_abortRun`, `_beginRun`, region ends, `_advanceToNextPosition`),
+  `recipe_io.load_graph_from_path`, the RT panel, `MDAGlados.start_mda` and the hardware
+  mirror; `api.hooks.on_frame` in `put_data_in_visualisation_and_analysis_queues` (fills
+  `shared_data.latest_frame`, the one point every backend's frames pass); `on_rt_result`
+  after both `analysis_result` assignments in `AnalysisClass`, carrying the node's
+  `__snapshot_attrs__` state (FFT_im returns None and keeps `fft_display`). Stubs used by
+  tests lack `api_events`, hence `getattr` in hot paths. `Shared_data.acqModeChanged(str,
+  bool)` is new and also drives the Live button text (it went stale on external flips).
+- **Refactors it brought:** `MDAGlados.start_mda(...)` (the panel-independent part of
+  `MDA_acq_from_GUI`) and `cancel_mda(shared_data)` (all backends; `stopMDA` used to leave a
+  pycromanager `Acquisition` running; the executor uses it too). A cancelled MDA still emits
+  `mda_acq_done_signal(True)`, so `shared_data._mdaCancelRequested` tells them apart.
+  `RTAnalysisPanel.setParams/paramsOf/functionNames`, `activate(raise_errors=)`;
+  `shared_data.rtAnalysisPanel` is the Controls dock's panel.
+- **Security:** loopback by default; `GuardMiddleware` rejects foreign `Host` headers (DNS
+  rebinding) and requires the token (`<AppData>/Glados-PycroManager/api_token`) for any
+  cross-origin browser request, else a website could drive the stage. Discovery file
+  `api_runtime.json` (url + token) is what `connect()` in all clients reads.
+- **Responses carry `X-Glados-Seq`** (event seq at request start); clients' `wait_for`
+  resumes from it so `run_mda(); wait_for("mda.finished")` cannot miss a fast run.
+- **Clients:** `api/client.py` (stdlib + numpy only, copyable), `clients/matlab/+glados/Client.m`
+  (matlab.net.http, long-poll events; JSON bodies must go via `MessageBody.Payload` bytes,
+  since `Data` is JSON-encoded again, and path segments must not be pre-encoded),
+  `api/static/glados.js`. The web console (`api/static/console.js`) lists the operations
+  its tabs cover in `CURATED`; `tests/test_api_console_coverage.py` fails for a route
+  without a control.
+- **Headless** (`python -m glados_pycromanager.api.headless --demo`) is boilerplate:
+  `HeadlessContext` serves hardware/snap/signals/events; live/MDA/recipes/RT/napari are 501.
+  It must set `AA_ShareOpenGLContexts` and import `Shared_data` before the `QCoreApplication`.
+- uvicorn runs on a socket `ApiServer` binds itself (so a taken port raises in `start()`;
+  uvicorn would `sys.exit` inside its thread) with `ws="websockets-sansio"`.
+Tests: `tests/test_api_*.py` (`test_api_server_real_core.py` runs the demo core + real
+uvicorn + the Python client). `TestClient` reports its peer as `testclient`, not loopback:
+pass `client=("127.0.0.1", ...)` where that matters (`/exec`).
 
 ### Persisted GUI state — `utils.CustomMainWindow.save_state_*`
 
@@ -1444,6 +1613,18 @@ therefore default to no faulthandler; `make run FAULTHANDLER=1` opts back in for
 JVM-free debugging run.
 
 `utils.set_up_logger()` writes log files into the AppData directory. Both stdlib `logging` and `loguru` are used; prefer `logging` for consistency with existing code.
+
+**An exception escaping a Qt slot kills the app unless a custom `sys.excepthook` is
+installed** — PyQt5 then aborts the process (exit 127, after printing `WARNING: Traceback ...`,
+with nothing in the Glados log). napari's `@thread_worker` re-raises a worker's exception in
+exactly such a slot whenever no `errored` handler is connected, so before 2026-12-01 any
+failed MDA (e.g. "Expected images did not arrive in circular buffer") closed Glados.
+`GUI_napari.main()` now calls `observability.exception_hook.install_exception_hooks()` right
+after `set_up_logger()` (written in Phase 10.13 but never wired), which logs "Uncaught
+exception" instead. `run_MILCoreAcquisition_worker` also catches and logs its own exceptions
+(its `finally` still reports a failed MDA). New thread workers should do the same rather than
+rely on the hook. The napari-plugin path does not install it (napari's own hook applies there).
+Pinned by `test_mda_cancel_pycromanager.py::test_a_raising_thread_worker_kills_the_app_unless_the_hook_is_installed`.
 
 RT-analysis nodes that opt into subprocess isolation (`"__runInSubprocess__": True`, see `AnalysisProcess_customFunction` in `GUI/AnalysisClass.py`) run in a `multiprocessing` `spawn`ed child process with its own, separately-initialized root logger — `set_up_logger()`/`set_log_level()` in the main process cannot reach it. The child is given the Adv.-settings log level at spawn time (`log_level` kwarg into `_subprocess_analysis_worker`, applied via `logging.basicConfig`); a later change to the Adv. settings while such a node is running is pushed live through the same `control_in_queue` used for Performance Mode profiling (`__set_log_level__:<LEVEL>` sentinel, sent via `AnalysisProcess_customFunction.update_log_level()`, called from every entry in `shared_data.RTAnalysisQueuesThreads` in `utils.py`'s advanced-settings save handler).
 

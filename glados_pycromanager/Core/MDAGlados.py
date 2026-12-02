@@ -479,6 +479,87 @@ def claim_mda_done_signal(shared_data, slot):
     shared_data._mdaDoneSlot = slot
 
 
+def start_mda(shared_data, events, useq_sequence, save_loc, layer_name=None, *,
+              done_slot=None, active_object=None):
+    """Hand an MDA plan to the acquisition machinery and start it. GUI thread.
+
+    The part of starting an MDA that does not depend on the MDA panel: where to
+    save, the event list (pycromanager dicts, or a `useq.MDASequence` that
+    `_mdaModeParams` converts lazily), the done listener, the `mdaMode` flip and
+    the multiDstack visualisation. Exposure and focus device are the caller's
+    job, *before* this, on the hardware owner thread.
+
+    Args:
+        save_loc: ``[folder, name]``; ``['', '']`` acquires without saving.
+        layer_name: napari layer to visualise into; None for no visualisation.
+        done_slot: becomes the sole `mda_acq_done_signal` listener
+            (`claim_mda_done_signal`). Other code may still connect directly.
+        active_object: recorded as `shared_data.activeMDAobject`.
+    """
+    _reset_mda_cancel_state(shared_data)
+    shared_data._mdaModeSaveLoc = list(save_loc)
+    shared_data._mdaModeParams = events
+    shared_data._mdaModeParams_useq = useq_sequence
+    shared_data.activeMDAobject = active_object
+    if done_slot is not None:
+        claim_mda_done_signal(shared_data, done_slot)
+    try:
+        from glados_pycromanager.api.events import publish
+        publish(shared_data, 'mda', 'started', layer_name=layer_name,
+                save_folder=save_loc[0], save_name=save_loc[1])
+    except ImportError:
+        pass
+    shared_data.mdaMode = True
+    if layer_name is not None:
+        #Import here to prevent circular import
+        from glados_pycromanager.GUI.napariGlados import startMDAVisualisation
+        startMDAVisualisation(shared_data, layerName=layer_name)
+
+
+def _reset_mda_cancel_state(shared_data) -> None:
+    """Forget the previous MDA's cancel request and pycromanager Acquisition.
+
+    Called by every MDA start site before `mdaMode` goes True. A stale
+    `_mdaCancelRequested` would make the acquisition worker skip the new run
+    (`napariHandler._run_pycromanager_mda`), and a stale `_mdaModeAcqData` would
+    point an early Stop at the previous, finished Acquisition.
+    """
+    shared_data._mdaCancelRequested = False
+    shared_data._mdaModeAcqData = None
+
+
+def cancel_mda(shared_data) -> bool:
+    """Cancel the MDA in flight, on whichever backend runs it. Any thread.
+
+    Its worker still reports done -- with success=True, which is why the request
+    is also recorded in `shared_data._mdaCancelRequested` for listeners that need
+    to tell a cancel from a completed run. Returns False when no MDA runs.
+
+    A pycromanager Acquisition is aborted *and* marked finished: `abort()`
+    clears the Acquisition's event queue, and when that happens before its
+    event thread has taken the end-of-events sentinel (`None`, put by the
+    context manager's exit), the sentinel is lost and the worker waits in
+    `await_completion()` forever. A second sentinel is harmless.
+    """
+    if not getattr(shared_data, 'mdaMode', False):
+        return False
+    shared_data._mdaCancelRequested = True
+    try:
+        if shared_data.MILcore.MI() == MIL.MicroscopeInstance.MMCORE_PLUS:
+            shared_data.MILcore.core.mda.cancel()
+        else:
+            acq = getattr(shared_data, '_mdaModeAcqData', None)
+            if acq is not None:
+                acq.abort()
+                acq.mark_finished()
+            else:
+                # Not started yet: the worker sees _mdaCancelRequested and skips it
+                shared_data.MILcore.stop_sequence_acquisition()
+    except Exception:
+        logging.exception('Cancelling the running acquisition failed')
+    return True
+
+
 class MDAGlados(CustomMainWindow):
     """
     Class that handles the multi-Dimensional acquisition of Pycromanager
@@ -1677,6 +1758,7 @@ class MDAGlados(CustomMainWindow):
         Evaled_storage_folder = utils.attemptToEvaluateVariables(self.storage_folder,nodeInfo.flowChart)
         
         self.shared_data._mdaModeSaveLoc = [Evaled_storage_folder,Evaled_storage_file_name]
+        _reset_mda_cancel_state(self.shared_data)
         #Set whether the napariviewer should (also) try to connect to the mda
         # self.shared_data._mdaModeNapariViewer = self.shared_data.napariViewer
         #Set the mda parameters
@@ -1719,25 +1801,12 @@ class MDAGlados(CustomMainWindow):
         
         #Set the location where to save the mda
         if self.GUI_storage_enabled:
-            self.shared_data._mdaModeSaveLoc = [self.storage_folder,self.storage_file_name]
+            saveLoc = [self.storage_folder,self.storage_file_name]
         else:
-            self.shared_data._mdaModeSaveLoc = ['','']
-        #Set whether the napariviewer should (also) try to connect to the mda
-        # self.shared_data._mdaModeNapariViewer = self.shared_data.napariViewer
-        #Set the mda parameters
-        
-        self.shared_data._mdaModeParams = self._mdaEventsForAcquisition()
-        self.shared_data._mdaModeParams_useq = self.mda_useq
-        #Set this MDA object as the active MDA object in the shared_data
-        self.shared_data.activeMDAobject = self
-        claim_mda_done_signal(self.shared_data, self.MDA_acq_finished)
-        #And set the mdamode to be true
-        self.shared_data.mdaMode = True
-        #And start visualization
-        if mdaLayerName is not None:
-            #Import here to prevent circular import
-            from glados_pycromanager.GUI.napariGlados import startMDAVisualisation
-            startMDAVisualisation(self.shared_data,layerName=mdaLayerName)
+            saveLoc = ['','']
+        start_mda(self.shared_data, self._mdaEventsForAcquisition(), self.mda_useq,
+                  saveLoc, mdaLayerName, done_slot=self.MDA_acq_finished,
+                  active_object=self)
         logging.debug('ended setting mdamode params')
         
         if self.has_GUI:
@@ -1770,8 +1839,10 @@ class MDAGlados(CustomMainWindow):
         """
         
         logging.info('Attempting to stop MDA')
-        #Abort the mda mode
-        self.shared_data.MILcore.stop_sequence_acquisition()
+        #Abort the mda: MMCORE_PLUS cancels its runner, the pycromanager backends
+        #abort their Acquisition (stop_sequence_acquisition alone left those running)
+        if not cancel_mda(self.shared_data):
+            self.shared_data.MILcore.stop_sequence_acquisition()
         #Reset the button
         self.resetMDAbutton(mdaLayerName=mdaLayerName)
     

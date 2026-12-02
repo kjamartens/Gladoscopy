@@ -413,6 +413,8 @@ class MainWidget(QWidget):
         set_up_logger()
         from glados_pycromanager.GUI.napari_layer_list import install_layer_list_patches
         install_layer_list_patches()
+        from glados_pycromanager.GUI.napari_extent_patch import install_extent_patch
+        install_extent_patch()
 
         # Create an instance of the shared_data class
         shared_data = Shared_data()

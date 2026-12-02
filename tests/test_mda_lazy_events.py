@@ -162,6 +162,14 @@ def test_shared_data_sees_the_same_events(host, tmp_appdata):
 @pytest.mark.parametrize("method", ["MDA_acq_from_GUI", "MDA_acq_from_Node"])
 def test_both_acquire_paths_use_the_lazy_hand_over(mda_cls, method):
     source = inspect.getsource(getattr(mda_cls, method))
+    if method == "MDA_acq_from_GUI":
+        # Goes through the shared `start_mda`, which assigns both (external API too).
+        assert "start_mda(self.shared_data, self._mdaEventsForAcquisition(), self.mda_useq" in source
+        from glados_pycromanager.Core import MDAGlados
+        helper = inspect.getsource(MDAGlados.start_mda)
+        assert "shared_data._mdaModeParams = events" in helper
+        assert "shared_data._mdaModeParams_useq = useq_sequence" in helper
+        return
     assert "self.shared_data._mdaModeParams = self._mdaEventsForAcquisition()" in source
     assert "self.shared_data._mdaModeParams_useq = self.mda_useq" in source
 

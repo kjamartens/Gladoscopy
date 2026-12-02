@@ -63,10 +63,12 @@ nav:
       - Controls: user-guide/controls.md
       - Multi-D acquisition: user-guide/mda.md
       - Autonomous microscopy: user-guide/autonomous.md
+      - SMLM z focus lock: user-guide/focus-lock.md
       - Troubleshooting: user-guide/troubleshooting.md
   - Developer guide:
       - Writing nodes: developer/writing-nodes.md
       - Node parameters: developer/rt-analysis-parameters.md
+      - External API: developer/external-api.md
       - Module map: module-map.md
       - Architecture decisions:
           - MIL abstraction: adr/0001-mil-abstraction.md

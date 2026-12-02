@@ -1,0 +1,273 @@
+"""The API routes against a fake MIL: status codes, payloads, image formats, auth.
+
+GUI calls run inline here (a context with has_gui=True whose gui_call is a plain
+call), so the routes are exercised without Qt; the real-thread path is covered by
+test_api_server_real_core.py.
+"""
+import io
+import json
+
+import numpy as np
+import pytest
+
+pytest.importorskip("fastapi")
+from fastapi.testclient import TestClient  # noqa: E402
+
+from glados_pycromanager.api.context import ApiContext  # noqa: E402
+from glados_pycromanager.api.events import EventBus  # noqa: E402
+from glados_pycromanager.api.latest import LatestFrameSlot  # noqa: E402
+from glados_pycromanager.api.server import ApiSettings, create_app  # noqa: E402
+
+BASE = "http://127.0.0.1:8765"
+#: TestClient reports its peer as "testclient" by default, which is not loopback.
+LOCAL_CLIENT = ("127.0.0.1", 50000)
+
+
+class FakeShared:
+    def __init__(self, mil):
+        self.MILcore = mil
+        self.latest_frame = LatestFrameSlot()
+        self.liveMode = False
+        self.mdaMode = False
+        self.external_signals = {}
+        self.hw_exposure_ms = None
+        self.hw_pixel_size_um = None
+        self.api_events = None
+        self.napariViewer = None
+        self.nodzInstance = None
+        self.rtAnalysisPanel = None
+
+    def microscope_proxy(self, priority=None):
+        return self.MILcore
+
+
+class InlineGuiContext(ApiContext):
+    has_gui = True
+
+
+@pytest.fixture
+def api(fake_mil):
+    fake_mil.populate_demo_state()
+    sd = FakeShared(fake_mil)
+    bus = EventBus()
+    sd.api_events = bus
+    ctx = InlineGuiContext(sd, bus)
+    settings = ApiSettings(token="secret-token")
+    client = TestClient(create_app(ctx, settings), base_url=BASE, client=LOCAL_CLIENT)
+    return client, sd, bus, settings
+
+
+def test_status_and_capabilities(api):
+    client, sd, bus, _ = api
+    s = client.get("/api/v1/status").json()
+    assert s["backend"] == "PYCROMANAGER_PYTHON" and s["live"] is False and s["has_gui"] is True
+    caps = client.get("/api/v1/capabilities").json()
+    assert "snap" in caps["hardware"] and caps["exec_enabled"] is False
+
+
+def test_snap_then_fetch_in_every_format(api, fake_mil):
+    client, sd, bus, _ = api
+    fake_mil._image = (np.arange(64 * 48, dtype=np.uint16).reshape(48, 64))
+    r = client.post("/api/v1/snap", json={"exposure_ms": 25, "show_in_napari": False})
+    assert r.status_code == 200 and r.json()["shape"] == [48, 64]
+    assert fake_mil._exposure_ms == 25
+
+    raw = client.get("/api/v1/images/snap")
+    assert raw.headers["x-glados-shape"] == "48,64" and raw.headers["x-glados-dtype"] == "uint16"
+    img = np.frombuffer(raw.content, np.uint16).reshape(48, 64)
+    assert np.array_equal(img, fake_mil._image)
+
+    npy = np.load(io.BytesIO(client.get("/api/v1/images/snap?format=npy").content))
+    assert np.array_equal(npy, fake_mil._image)
+
+    js = client.get("/api/v1/images/snap?format=json").json()
+    import base64
+    assert js["shape"] == [48, 64] and js["metadata"]["source"] == "snap"
+    assert np.array_equal(np.frombuffer(base64.b64decode(js["data_b64"]), np.uint16).reshape(48, 64),
+                          fake_mil._image)
+
+    png = client.get("/api/v1/images/snap?format=png&autoscale=true")
+    assert png.headers["content-type"] == "image/png" and png.content[:4] == b"\x89PNG"
+
+    latest = client.get("/api/v1/images/latest")
+    assert latest.headers["x-glados-frame"] == "1"
+    assert any(e["topic"] == "snap" for e in bus.since(0)[0])
+
+
+def test_snap_refused_while_live(api):
+    client, sd, *_ = api
+    sd.liveMode = True
+    r = client.post("/api/v1/snap", json={})
+    assert r.status_code == 409 and r.json()["error"] == "busy"
+
+
+def test_latest_after_times_out_with_504(api):
+    client, *_ = api
+    r = client.get("/api/v1/images/latest?after=5&timeout=0.1")
+    assert r.status_code == 504
+
+
+def test_no_frame_yet_is_404(api):
+    client, *_ = api
+    assert client.get("/api/v1/images/latest").status_code == 404
+
+
+def test_exposure_stage_config_roi(api, fake_mil):
+    client, sd, bus, _ = api
+    assert client.put("/api/v1/exposure", json={"exposure_ms": 42}).json()["exposure_ms"] == 42
+    assert client.put("/api/v1/exposure", json={"exposure_ms": -1}).status_code == 422
+
+    assert client.get("/api/v1/stage/xy").json() == {"device": "DemoXY", "x": 0.0, "y": 0.0}
+    r = client.put("/api/v1/stage/xy", json={"x": 10, "y": 20}).json()
+    assert (r["x"], r["y"]) == (10.0, 20.0)
+    r = client.put("/api/v1/stage/z", json={"z": 3.5}).json()
+    assert r == {"device": "DemoStage", "z": 3.5}
+    r = client.put("/api/v1/stage/z", json={"z": 1, "relative": True}).json()
+    assert r["z"] == 4.5
+
+    groups = client.get("/api/v1/config-groups").json()
+    assert groups[0]["group"] == "Channel" and groups[0]["current"] == "DAPI"
+    r = client.put("/api/v1/config-groups/Channel", json={"preset": "FITC"})
+    assert r.status_code == 200 and r.json()["current"] == "FITC"
+    assert client.put("/api/v1/config-groups/Channel", json={"preset": "Nope"}).status_code == 400
+    assert client.get("/api/v1/config-groups/Missing").status_code == 404
+
+    assert client.put("/api/v1/roi", json={"x": 1, "y": 2, "width": 30, "height": 40}).json() == \
+        {"x": 1, "y": 2, "width": 30, "height": 40}
+    assert client.delete("/api/v1/roi").json()["width"] == 512
+    names = [f"{e['topic']}.{e['type']}" for e in bus.since(0)[0]]
+    assert {"stage.xy_moved", "stage.z_moved", "config.changed", "roi.changed"} <= set(names)
+
+
+def test_gui_only_routes_answer_501_headless(fake_mil):
+    from glados_pycromanager.api.context import HeadlessContext
+    sd = FakeShared(fake_mil)
+    bus = EventBus()
+    client = TestClient(create_app(HeadlessContext(sd, bus), ApiSettings(token="t")), base_url=BASE)
+    for method, path, body in [("put", "/api/v1/live", {"on": True}),
+                               ("post", "/api/v1/mda", {"sequence": {}}),
+                               ("get", "/api/v1/recipes/state", None),
+                               ("get", "/api/v1/rt/methods", None),
+                               ("get", "/api/v1/napari/layers", None)]:
+        r = getattr(client, method)(path, **({"json": body} if body is not None else {}))
+        assert r.status_code == 501, (path, r.text)
+        assert r.json()["error"] == "requires_gui"
+
+
+def test_mda_rejects_an_invalid_sequence(api):
+    client, *_ = api
+    r = client.post("/api/v1/mda", json={"sequence": {"time_plan": {"loops": "many"}}})
+    assert r.status_code == 400 and "invalid MDA sequence" in r.json()["detail"]
+
+
+def test_mda_refused_while_one_runs(api):
+    client, sd, *_ = api
+    sd.mdaMode = True
+    r = client.post("/api/v1/mda", json={"sequence": {"time_plan": {"interval": 0, "loops": 2}}})
+    assert r.status_code == 409
+
+
+def test_long_poll_and_seq_header(api):
+    client, sd, bus, _ = api
+    first = client.get("/api/v1/events").json()
+    assert first == {"events": [], "last_seq": 0, "gap": False}
+    r = client.post("/api/v1/signals/go", json={"value": {"n": 1}, "as_variable": False})
+    assert r.headers["x-glados-seq"] == "0"
+    poll = client.get("/api/v1/events?since=0&timeout=0&topics=external").json()
+    assert poll["events"][0]["data"] == {"name": "go", "value": {"n": 1}}
+    assert sd.external_signals["go"]["value"] == {"n": 1}
+    assert client.get("/api/v1/signals").json()["go"]["value"] == {"n": 1}
+
+
+def test_websocket_events(api):
+    client, sd, bus, _ = api
+    with client.websocket_connect(BASE.replace("http", "ws") + "/api/v1/events?topics=mda") as ws:
+        hello = ws.receive_json()
+        assert hello["type"] == "hello"
+        bus.publish("frame", "live", {})
+        bus.publish("mda", "finished", {"success": True})
+        msg = ws.receive_json()
+        assert (msg["topic"], msg["type"]) == ("mda", "finished")
+
+
+def test_exec_disabled_by_default(api):
+    client, *_ = api
+    r = client.post("/api/v1/exec", json={"code": "result = 1"})
+    assert r.status_code == 403 and "disabled" in r.json()["detail"]
+
+
+def test_exec_refused_for_a_remote_client_even_when_enabled(fake_mil):
+    sd = FakeShared(fake_mil)
+    client = TestClient(create_app(InlineGuiContext(sd, EventBus()), ApiSettings(token="t", allow_exec=True)),
+                        base_url=BASE, client=("192.168.1.9", 50000))
+    r = client.post("/api/v1/exec", json={"code": "result = 1"})
+    assert r.status_code == 403 and "this PC" in r.json()["detail"]
+
+
+def test_exec_runs_when_enabled(fake_mil):
+    sd = FakeShared(fake_mil)
+    bus = EventBus()
+    client = TestClient(create_app(InlineGuiContext(sd, bus), ApiSettings(token="t", allow_exec=True)),
+                        base_url=BASE, client=LOCAL_CLIENT)
+    r = client.post("/api/v1/exec", json={"code": "print('hi')\nresult = np.arange(3)"}).json()
+    assert r["stdout"] == "hi\n" and r["result"] == [0, 1, 2] and r["error"] is None
+    r = client.post("/api/v1/exec", json={"code": "1/0"}).json()
+    assert "ZeroDivisionError" in r["error"]
+
+
+# ------------------------------------------------------------------- auth
+
+
+def test_cross_origin_requests_need_the_token(api):
+    client, *_ = api
+    evil = {"origin": "http://evil.example"}
+    assert client.get("/api/v1/status", headers=evil).status_code == 401
+    ok = client.get("/api/v1/status", headers={**evil, "authorization": "Bearer secret-token"})
+    assert ok.status_code == 200
+    assert client.get("/api/v1/status?token=secret-token", headers=evil).status_code == 200
+    # Same origin (the console itself) needs nothing on localhost.
+    assert client.get("/api/v1/status", headers={"origin": BASE}).status_code == 200
+
+
+def test_allowed_origin_skips_the_token(fake_mil):
+    sd = FakeShared(fake_mil)
+    settings = ApiSettings(token="t", allowed_origins=("http://localhost:3000",))
+    client = TestClient(create_app(InlineGuiContext(sd, EventBus()), settings), base_url=BASE)
+    assert client.get("/api/v1/status", headers={"origin": "http://localhost:3000"}).status_code == 200
+
+
+def test_dns_rebinding_host_is_refused(api):
+    client, *_ = api
+    assert client.get("/api/v1/status", headers={"host": "attacker.example"}).status_code == 403
+
+
+def test_token_required_off_loopback(fake_mil):
+    sd = FakeShared(fake_mil)
+    settings = ApiSettings(host="0.0.0.0", token="t")
+    assert settings.token_required
+    client = TestClient(create_app(InlineGuiContext(sd, EventBus()), settings),
+                        base_url="http://192.168.1.5:8765")
+    assert client.get("/api/v1/status").status_code == 401
+    assert client.get("/api/v1/status", headers={"authorization": "Bearer t"}).status_code == 200
+    # The console page and the ping stay reachable so the user can enter the token.
+    assert client.get("/api/v1/ping").status_code == 200
+    assert client.get("/").status_code == 200
+
+
+def test_console_and_static_files_are_served(api):
+    client, *_ = api
+    page = client.get("/")
+    assert page.status_code == 200 and "Glados API Console" in page.text
+    for f in ("glados.js", "console.js", "console.css"):
+        assert client.get(f"/static/{f}").status_code == 200
+
+
+def test_settings_from_config_parses_strings():
+    from glados_pycromanager.GUI.sharedFunctions import ApiConfig
+    cfg = ApiConfig()
+    cfg.require_token = "True"
+    cfg.allowed_origins = "http://a:1/, http://b:2"
+    s = ApiSettings.from_config(cfg, port=9000)
+    assert s.require_token is True and s.port == 9000
+    assert s.allowed_origins == ("http://a:1", "http://b:2")
+    assert json.loads(json.dumps(s.allowed_origins))

@@ -56,7 +56,10 @@ class napariOverlay:
         self.layerType = layerType
         self.shared_data = shared_data
         try:
-            self.layer_scale = napariViewer.layers[0].scale
+            #The (y, x) pixel scale only: RT layers are 2-D, and layers[0] can be an
+            #n-D MDA stack, whose full scale made add_image fail ("could not
+            #broadcast input array from shape (3,) into shape (2,)").
+            self.layer_scale = list(napariViewer.layers[0].scale)[-2:]
         except (AttributeError, IndexError, TypeError):
             self.layer_scale = [1,1]
         
@@ -1186,6 +1189,10 @@ class AnalysisProcess_customFunction(QThread):
                     else:
                         self._worker_warmed_up = True
                         self.analysis_result = [result, out_metadata]
+                        if getattr(self.shared_data, 'api_events', None) is not None:
+                            from glados_pycromanager.api.hooks import on_rt_result
+                            on_rt_result(self.shared_data, self.analysisInfo, self.analysis_result,
+                                         state=state_snapshot)
                         if self.visualisationObject is not None and self.RT_analysis_object is not None:
                             self.RT_analysis_object.__dict__.update(state_snapshot)
                             #Free here: the snapshot is already built and already
@@ -1364,6 +1371,11 @@ class AnalysisThread_customFunction(QThread):
                 analysis_start = time.time()
                 self.analysis_result = self.runAnalysis(self.image_queue_analysis.popleft()) #type:ignore
                 analysis_elapsed_ms = (time.time() - analysis_start) * 1000
+                if getattr(self.shared_data, 'api_events', None) is not None and self.analysis_result is not None:
+                    from glados_pycromanager.api.hooks import on_rt_result
+                    on_rt_result(self.shared_data, self.analysisInfo, self.analysis_result,
+                                 state=_build_state_snapshot(self.RT_analysis_object,
+                                                             getattr(self, '_snapshot_attrs', ())))
             # Cap this thread's GIL-holding duty cycle: give the rest of the app at
             # least as much wall-clock time as the analysis call just took, so a
             # slow/GIL-heavy analysis (e.g. a diplib-based FFT) can't starve the Qt

@@ -386,3 +386,27 @@ def test_current_napari_frame_slices_the_selected_image(qapp, fake_node, shared,
     image, metadata = panel.currentNapariFrame()
     np.testing.assert_array_equal(image, stack[2])
     assert metadata["PixelSize_um"] == 0.1 and metadata["SourceLayer"] == "MDA"
+
+
+def test_set_params_by_kwarg_name_acts_like_a_user_edit(qapp, fake_node, shared, appdata):
+    """The external API sets parameters by kwarg name through the widgets."""
+    panel = _panel(shared)
+    assert panel.functionNames() == [NODE, OTHER]
+    values = panel.setParams(NODE, {"threshold": 2.5, "invert": True})
+    assert values == {"threshold": "2.5", "invert": "True", "label": "abc"}
+    assert panel.currentData[f"LineEdit#{NODE}#threshold"] == "2.5"
+    assert _widget(panel, "invert").isChecked()
+    with pytest.raises(KeyError):
+        panel.setParams(NODE, {"nope": 1})
+
+
+def test_activate_can_raise_instead_of_showing_a_box(qapp, fake_node, shared, appdata, monkeypatch):
+    import glados_pycromanager.GUI.AnalysisClass as ac
+    panel = _panel(shared)
+
+    def boom(*a, **k):
+        raise RuntimeError("init failed")
+
+    monkeypatch.setattr(ac, "create_real_time_analysis_thread", boom)
+    with pytest.raises(RuntimeError, match="init failed"):
+        panel.activate(NODE, raise_errors=True)

@@ -239,21 +239,33 @@ def test_exposure_live_restart_waits_instead_of_sleeping(qapp):
 
 
 def test_exposure_live_restart_orders_stop_wait_set_wait_start(qapp):
-    """Mirrors setROI's live branch: stop, settle, set, settle, restart."""
+    """Mirrors setROI's live branch: stop, settle, set, settle, restart.
+
+    The stop/wait/restart frame is `runWithLiveModePaused` (shared with the
+    external API's exposure write); the field's restart runs set + settle inside it.
+    """
+    from glados_pycromanager.GUI import MMcontrols
     from glados_pycromanager.GUI.MMcontrols import MMConfigUI
 
+    def ordered(source):
+        order = []
+        for line in source.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("#") or stripped.startswith('"""') or "`" in stripped:
+                continue
+            if "liveMode = False" in stripped or "setLiveModeOnGuiThread(shared_data, False)" in stripped:
+                order.append("stop")
+            elif "waitForLiveModeWorkerStopped(" in stripped or "wait_for_system()" in stripped:
+                order.append("wait")
+            elif "set_exposure(" in stripped:
+                order.append("set")
+            elif "fn()" in stripped:
+                order.append("fn")
+            elif "liveMode = True" in stripped or "setLiveModeOnGuiThread(shared_data, True)" in stripped:
+                order.append("start")
+        return order
+
+    assert ordered(inspect.getsource(MMcontrols.runWithLiveModePaused)) == ["stop", "wait", "fn", "start"]
     live_branch = inspect.getsource(MMConfigUI._exposureChange_liveRestart)
-    order = []
-    for line in live_branch.splitlines():
-        stripped = line.strip()
-        if stripped.startswith("#") or stripped.startswith('"""') or "`" in stripped:
-            continue
-        if "liveMode = False" in stripped:
-            order.append("stop")
-        elif "waitForLiveModeWorkerStopped(self." in stripped or "wait_for_system()" in stripped:
-            order.append("wait")
-        elif "set_exposure(" in stripped:
-            order.append("set")
-        elif "liveMode = True" in stripped:
-            order.append("start")
-    assert order == ["stop", "wait", "set", "wait", "start"]
+    assert ordered(live_branch) == ["set", "wait"]
+    assert "runWithLiveModePaused(self.shared_data, _write" in live_branch

@@ -256,6 +256,12 @@ class FakeMicroscopeInterfaceLayer:
         prop = dev.properties.setdefault(property_name, _Property(newval))
         prop.value = newval
 
+    def set_position(self, device_name: str, position: float) -> None:
+        self._positions[device_name] = float(position)
+
+    def set_xy_position(self, xy_stage_name: str, x: float, y: float) -> None:
+        self._xy_positions[xy_stage_name] = (float(x), float(y))
+
     def set_relative_position(self, device_name: str, pos_change: float) -> None:
         current = self._positions.get(device_name, 0.0)
         self._positions[device_name] = current + float(pos_change)

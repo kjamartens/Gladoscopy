@@ -12,6 +12,13 @@ Changes since May 2026. Design notes and per-step decisions from this period are
 
 ### Added
 
+- **External control API**: drive a running Glados from Python, MATLAB or a web page.
+  HTTP + WebSocket on `127.0.0.1:8765` (`--api`, or Advanced settings → *External API: enable*):
+  hardware, live mode, MDAs (useq-schema), image data, autonomous recipes, real-time analysis,
+  napari layers and signals in; pushed events and frames out. Ships a Python client, a MATLAB
+  client (`clients/matlab`), a JS client and a web test console at `/` that covers every
+  endpoint. See *Developer guide → External API*.
+
 - **One-click Windows install and launch**: `install_windows.bat` sets up a `.venv` with
   [uv](https://docs.astral.sh/uv/) (Python 3.13 included, no conda), Start Menu shortcuts
   ("Glados", "last setup", "debug console"), a console-less `gladosw` launcher, a startup splash, a
@@ -67,6 +74,14 @@ Changes since May 2026. Design notes and per-step decisions from this period are
 
 ### Fixed
 
+- The MDA time/z sliders now match the acquisition when consecutive MDAs differ in size
+  (e.g. 4000 then 10400 frames used to stay at 4000). The same napari fix applies to album
+  mode and any other layer whose data changes size.
+- Glados no longer closes when an acquisition fails: an exception from a background worker used
+  to abort the whole app (PyQt5 kills the process on an unhandled exception in a slot). Stopping
+  a Python- or Java-backend MDA is now a cancel, whenever it lands: before the acquisition
+  starts, while the camera is still delivering ("Expected images did not arrive in circular
+  buffer"), or so early that the stop used to hang the acquisition.
 - Non-editable installs left out `Core/` (no `__init__.py`).
 - Many acquisition and display bugs: stale zarr stores reused across differently shaped
   acquisitions, black live view during multi-D acquisitions, ROI and exposure changes during live

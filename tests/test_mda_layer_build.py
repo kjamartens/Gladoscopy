@@ -7,8 +7,8 @@ for the CPU). Three changes, pinned here against a real napari ViewerModel:
 * `_precreate_mda_layer` builds it when Acquire is clicked: the camera is read
   on a short-lived thread, the build is posted to the GUI thread, and the
   first frame finds a matching layer and only validates it.
-* `_build_mda_layer` re-points an existing layer with the same number of
-  dimensions at the new store instead of deleting and rebuilding it.
+* `_build_mda_layer` re-points an existing layer of exactly the same shape
+  at the new store; any other shape (e.g. a new XY frame size) replaces it.
 * `warm_up_napari_image_layer` pays napari's first-image-layer cost at
   startup-ready and leaves no layer behind.
 """
@@ -44,18 +44,40 @@ def test_build_creates_a_layer_for_the_plan(tmp_appdata):
     assert ng._layer_shape_already_validated(shared_data, 'MDA', layer)
 
 
-def test_same_ndim_reuses_the_layer_object(tmp_appdata):
+def test_same_shape_reuses_the_layer_on_a_fresh_store(tmp_appdata):
+    shared_data = _shared(tmp_appdata)
+    viewer = ViewerModel()
+    ng._build_mda_layer(shared_data, viewer, 'MDA', 'gray', (8, 8), np.uint16)
+    first = viewer.layers['MDA']
+    old_store = first.data
+    old_store[0, 0] = 9
+
+    shared_data._mdaModeParams = [{'axes': {'time': t, 'z': z}}
+                                  for t in range(3) for z in range(2)]
+    ng._build_mda_layer(shared_data, viewer, 'MDA', 'gray', (8, 8), np.uint16)
+
+    assert viewer.layers['MDA'] is first
+    assert first.data is not old_store
+    assert first.data is shared_data.mdaZarrData['MDA']
+    assert not np.any(first.data[0, 0][...])
+    assert len(viewer.layers) == 1
+
+
+@pytest.mark.parametrize('frame, times', [((16, 16), 3), ((8, 8), 5)])
+def test_a_different_shape_replaces_the_layer(tmp_appdata, frame, times):
     shared_data = _shared(tmp_appdata)
     viewer = ViewerModel()
     ng._build_mda_layer(shared_data, viewer, 'MDA', 'gray', (8, 8), np.uint16)
     first = viewer.layers['MDA']
 
     shared_data._mdaModeParams = [{'axes': {'time': t, 'z': z}}
-                                  for t in range(5) for z in range(3)]
-    ng._build_mda_layer(shared_data, viewer, 'MDA', 'gray', (16, 16), np.uint16)
+                                  for t in range(times) for z in range(2)]
+    ng._build_mda_layer(shared_data, viewer, 'MDA', 'gray', frame, np.uint16)
 
-    assert viewer.layers['MDA'] is first
-    assert first.data.shape == (5, 3, 16, 16)
+    layer = viewer.layers['MDA']
+    assert layer is not first
+    assert layer.data.shape == (times, 2) + frame
+    assert layer.data is shared_data.mdaZarrData['MDA']
     assert len(viewer.layers) == 1
 
 

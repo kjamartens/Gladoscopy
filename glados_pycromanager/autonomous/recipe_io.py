@@ -180,14 +180,7 @@ def load_graph_json(flowchart) -> None:
         return
 
     try:
-        flowchart.clearGraph()
-        flowchart.nodes = []
-        for nodeType in flowchart.nodeInfo:
-            if nodeType[:2] != "__":
-                flowchart.nodeInfo[nodeType]["NodeCounter"] = 0
-                flowchart.nodeInfo[nodeType]["NodeCounterNeverReset"] = 0
-        flowchart.loadGraph_KM(filename)
-        flowchart.shared_data.warningErrorInfoInfo["Info"]["Other"] = ["Loaded " + filename]
+        load_graph_from_path(flowchart, filename)
     except Exception:
         msg = QMessageBox()
         msg.setIcon(QMessageBox.Warning)
@@ -195,3 +188,23 @@ def load_graph_json(flowchart) -> None:
         msg.setWindowTitle("Warning")
         msg.setStandardButtons(QMessageBox.Ok)
         msg.exec_()
+
+
+def load_graph_from_path(flowchart, path: str | Path) -> None:
+    """Clear the flowchart and load the recipe at `path`. GUI thread; raises on failure.
+
+    The body of `load_graph_json` without the file dialog and the warning box, so
+    the external API (and scripts) can load a recipe by path.
+    """
+    path = str(path)
+    flowchart.clearGraph()
+    flowchart.nodes = []
+    for nodeType in flowchart.nodeInfo:
+        if nodeType[:2] != "__":
+            flowchart.nodeInfo[nodeType]["NodeCounter"] = 0
+            flowchart.nodeInfo[nodeType]["NodeCounterNeverReset"] = 0
+    flowchart.loadGraph_KM(path)
+    flowchart.shared_data.warningErrorInfoInfo["Info"]["Other"] = ["Loaded " + path]
+    from glados_pycromanager.api.events import publish
+    publish(flowchart.shared_data, "recipe", "loaded", path=path,
+            nodes=[getattr(n, "name", "") for n in getattr(flowchart, "nodes", [])])
