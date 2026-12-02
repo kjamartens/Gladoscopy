@@ -37,6 +37,16 @@ def getLayerIdFromName(layer_name,napariViewer,shared_data=None):
         cache[layer_name] = ImageLayer[0]
     return ImageLayer
 
+def pint_cache_folder():
+    """The pint disk-cache folder for *this* pint install (see ``use_cached_unit_registry``)."""
+    import hashlib
+    import pathlib
+    import pint
+    import platformdirs
+    install = str(pathlib.Path(pint.__file__).resolve().parent).lower().encode('utf-8')
+    tag = hashlib.sha1(install).hexdigest()[:12]
+    return platformdirs.user_cache_path(appname='pint', appauthor=False) / f'glados-{tag}'
+
 def use_cached_unit_registry() -> bool:
     """Make pint keep its parsed unit definitions in a disk cache.
 
@@ -47,13 +57,20 @@ def use_cached_unit_registry() -> bool:
     already built (swapping it would leave existing quantities on another
     registry) or if the cache folder cannot be written, since pint creates and
     writes it inside whichever napari call first needs a unit.
+
+    The cache lives in a subfolder per pint install (``pint_cache_folder``): pint
+    names a cache entry after the file's *content* but stores the absolute path it
+    was parsed from, and resolves ``@import`` lines against that path. A cache
+    shared by two installs (another checkout or venv of the same pint version)
+    therefore sends this one to the other install's files, and once that install
+    is moved or deleted the registry build fails with ``FileNotFoundError`` on
+    ``...\\default_en.txt\\constants_en.txt``.
     """
     try:
         import pint
-        import platformdirs
         if type(pint.get_application_registry().get()) is not pint.LazyRegistry:
             return False
-        folder = platformdirs.user_cache_path(appname='pint', appauthor=False)
+        folder = pint_cache_folder()
         folder.mkdir(parents=True, exist_ok=True)
         probe = folder / f'.glados_write_probe_{os.getpid()}'
         probe.write_bytes(b'')

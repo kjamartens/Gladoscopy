@@ -154,6 +154,27 @@ def test_gui_only_routes_answer_501_headless(fake_mil):
         assert r.json()["error"] == "requires_gui"
 
 
+def test_last_acquisition_reports_ndtiff_axes_as_json(api):
+    """NDTiff's `axes` values are `SortedSet`s, not sets/lists: `GET /mda/last` was a 500
+    for every saved acquisition (the MMCORE_PLUS default save format)."""
+    sortedcontainers = pytest.importorskip("sortedcontainers")
+    client, sd, _bus, _settings = api
+
+    class FakeNDTiffDataset:
+        axes = {"time": sortedcontainers.SortedSet([10, 2, 1]),
+                "channel": sortedcontainers.SortedSet(["DAPI", "FITC"])}
+        image_height, image_width = 200, 300
+        path = "C:/data/acq_1"
+
+    sd.mdaCurrentDataset = FakeNDTiffDataset()
+    body = client.get("/api/v1/mda/last")
+    assert body.status_code == 200, body.text
+    out = body.json()
+    assert out["kind"] == "ndtiff"
+    assert out["axes"] == {"time": [1, 2, 10], "channel": ["DAPI", "FITC"]}
+    assert out["image_shape"] == [200, 300]
+
+
 def test_mda_rejects_an_invalid_sequence(api):
     client, *_ = api
     r = client.post("/api/v1/mda", json={"sequence": {"time_plan": {"loops": "many"}}})

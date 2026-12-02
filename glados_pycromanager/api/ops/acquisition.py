@@ -182,6 +182,22 @@ def last_acquisition_path(shared_data):
     return "/".join(p for p in loc if p) if loc and any(loc) else None
 
 
+def _axis_values(values):
+    """An NDTiff axis' values as a JSON-able list.
+
+    `NDTiffDataset.axes` maps each axis to a `sortedcontainers.SortedSet`, which is
+    neither a `set` nor a `list`: passing it through made ``GET /mda/last`` a 500
+    for every saved acquisition (the default on MMCORE_PLUS is NDTiff).
+    """
+    if isinstance(values, (str, bytes)) or not hasattr(values, "__iter__"):
+        return values
+    items = list(values)
+    try:
+        return sorted(items)
+    except TypeError:  # mixed types
+        return sorted(items, key=str)
+
+
 def describe_last(ctx) -> dict:
     sd = ctx.shared_data
     kind, data = _finished_data(sd)
@@ -189,8 +205,7 @@ def describe_last(ctx) -> dict:
            "running": bool(getattr(sd, "mdaMode", False))}
     if kind == "ndtiff":
         try:
-            out["axes"] = {str(k): sorted(v, key=str) if isinstance(v, (set, list)) else v
-                           for k, v in dict(data.axes).items()}
+            out["axes"] = {str(k): _axis_values(v) for k, v in dict(data.axes).items()}
         except Exception:  # noqa: BLE001
             out["axes"] = None
         try:
