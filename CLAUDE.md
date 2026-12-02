@@ -1358,6 +1358,14 @@ starts it from `_on_startup_ready`; `stop_api` runs on `aboutToQuit` **before**
   `api_runtime.json` (url + token) is what `connect()` in all clients reads.
 - **Responses carry `X-Glados-Seq`** (event seq at request start); clients' `wait_for`
   resumes from it so `run_mda(); wait_for("mda.finished")` cannot miss a fast run.
+- **Two PyMMCorePlus/saved-MDA bugs (2026-12-02).** (1) `GET /mda/last` was a 500 for every
+  saved acquisition: `NDTiffDataset.axes` values are `sortedcontainers.SortedSet`s (not
+  `set`/`list`), now `ops.acquisition._axis_values`; NDTiff is the MMCORE_PLUS default save
+  format, so it showed there first. (2) On PyMMCorePlus `GUI_napari` used to `set_core(CMMCorePlus(...))`
+  *then* `loadSystemConfiguration`: `set_core` fires the `Shared_data` hardware-mirror callback,
+  which reads exposure/pixel size/ROI through MIL **and MIL caches them**, so with no camera yet they
+  stayed 0.0 (API `/pixel-size` 0, napari "Pixel size in MM set to 1", layers scaled 1 um). Load the
+  config first, bind after. Tests: `test_mmcore_bind_after_config_load.py`, `test_api_routes.py`.
 - **Clients:** `api/client.py` (stdlib + numpy only, copyable), `clients/matlab/+glados/Client.m`
   (matlab.net.http, long-poll events; JSON bodies must go via `MessageBody.Payload` bytes,
   since `Data` is JSON-encoded again, and path segments must not be pre-encoded),

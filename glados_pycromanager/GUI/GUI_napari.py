@@ -825,10 +825,14 @@ def main(app=None, splash=None):
             from pymmcore_plus import CMMCorePlus
             logging.info('Headless PyMMCorePlus started (CLI override)')
             shared_data.MILcore = MIL.MicroscopeInterfaceLayer()
-            shared_data.MILcore.set_core(CMMCorePlus(mm_path=mm_cfg.path))
+            mmc = CMMCorePlus(mm_path=mm_cfg.path)
             startup_timeline.mark('CMMCorePlus created')
-            shared_data.MILcore.get_core().loadSystemConfiguration(mm_cfg.config_path)
+            mmc.loadSystemConfiguration(mm_cfg.config_path)
             startup_timeline.mark('system configuration loaded')
+            # Bind only now: set_core fills MIL's exposure/pixel-size caches and the
+            # display mirror, and before the config is loaded there is no camera
+            # (both read 0.0 and stayed cached, so the API and napari saw pixel size 0).
+            shared_data.MILcore.set_core(mmc)
             circular_buffer_mb = int(mm_cfg.buffer_mb)  # allocated on the owner thread below
             register_resilient_mmcore_mda_engine(shared_data.MILcore.get_core(), shared_data)
             # Max memory MB is not settable in PyMMCorePlus; only buffer_mb (the
@@ -911,8 +915,10 @@ def main(app=None, splash=None):
                 logging.info('Headless PyMMCorePlus started')
 
                 shared_data.MILcore = MIL.MicroscopeInterfaceLayer()
-                shared_data.MILcore.set_core(CMMCorePlus(mm_path=headlessGUIv.mm_app_path))
-                shared_data.MILcore.get_core().loadSystemConfiguration(headlessGUIv.config_file)
+                mmc = CMMCorePlus(mm_path=headlessGUIv.mm_app_path)
+                mmc.loadSystemConfiguration(headlessGUIv.config_file)
+                # Bind after the config load (see the CLI-override branch above).
+                shared_data.MILcore.set_core(mmc)
                 circular_buffer_mb = int(headlessGUIv.buffer_size_mb)  # allocated on the owner thread below
                 register_resilient_mmcore_mda_engine(shared_data.MILcore.get_core(), shared_data)
                 #Max memory MB is not settable in PyMMCorePlus, so we don't set it
