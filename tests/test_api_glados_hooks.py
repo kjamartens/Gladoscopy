@@ -76,7 +76,8 @@ def test_mda_done_and_mode_hooks():
         holder.mda_acq_done_signal.emit(True)
         holder.acqModeChanged.emit("live", True)
         events = {f"{e['topic']}.{e['type']}": e["data"] for e in sd.api_events.since(0)[0]}
-        assert events["mda.finished"] == {"success": False, "cancelled": True, "path": "C:/data/run_1"}
+        assert events["mda.finished"] == {"success": False, "cancelled": True, "path": "C:/data/run_1",
+                                          "metadata_path": None}
         assert events["acq.mode_changed"] == {"mode": "live", "on": True}
         assert sd._mdaCancelRequested is False
         hooks.poll()

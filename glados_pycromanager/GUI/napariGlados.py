@@ -177,11 +177,18 @@ def ndtiff_coordinates(event):
     return coordinates
 
 
-def open_ndtiff_store(path, frame_nbytes):
-    """Create the NDTiff dataset at `path` and start its writer thread (T-D8)."""
+def open_ndtiff_store(path, frame_nbytes, summary_metadata=None):
+    """Create the NDTiff dataset at `path` and start its writer thread (T-D8).
+
+    `summary_metadata` is the acquisition summary of the "Store metadata" option
+    (Core/acquisition_metadata.py): the plan and every device property.
+    """
     from ndstorage import NDTiffDataset
-    dataset = NDTiffDataset(str(path), summary_metadata={'writer': 'Glados NDTiffFrameWriter'},
-                            writable=True)
+    summary = {'writer': 'Glados NDTiffFrameWriter'}
+    if summary_metadata:
+        from glados_pycromanager.Core.acquisition_metadata import json_safe
+        summary.update(json_safe(summary_metadata))
+    dataset = NDTiffDataset(str(path), summary_metadata=summary, writable=True)
     writer = NDTiffFrameWriter(dataset, frame_nbytes=frame_nbytes, name='GladosNDTiffWriter-mda')
     writer.start()
     return dataset, writer
@@ -671,13 +678,9 @@ def _backfill_missing_slices(shared_data, layerName, cursor=None, on_current_sli
         sliceTuple, expectedEntry = missing.pop()
         expected_axes = expectedEntry['axes']
         try:
-            sliceImage = dataset.read_image(
-                channel=expected_axes.get('channel'),
-                z=expected_axes.get('z'),
-                time=expected_axes.get('time'),
-                position=expected_axes.get('position'),
-                row=expected_axes.get('row'),
-                column=expected_axes.get('column'))
+            # Every axis of the event, not a fixed list: a plan with repeat loops
+            # (Core/mda_plan.py) has axes such as 'r1' that pick the frame too.
+            sliceImage = dataset.read_image(**expected_axes)
             shared_data.mdaZarrData[layerName][sliceTuple + (slice(None), slice(None))] = sliceImage
             filled += 1
         except (AttributeError, KeyError, IndexError, TypeError, ValueError) as exc:
@@ -1513,6 +1516,10 @@ class napariHandler:
             self.put_data_in_visualisation_and_analysis_queues(self.visualisation_queue,self.shared_data.RTAnalysisQueuesThreads,image,metadata)
             #Give image and metadata back for storage done by pycromanager in case of MDA, NOT in case of live-viewing.
             if not self.shared_data.liveMode:
+                recorder = getattr(self, '_metadata_recorder', None)
+                if recorder is not None and isinstance(metadata, dict):
+                    # "Store metadata": pycromanager stores the dict returned here.
+                    recorder.record(metadata.get('Axes'), metadata, recorder.stamp(metadata))
                 return image, metadata
         else:
             logging.info('Broke off live mode')
@@ -1544,6 +1551,11 @@ class napariHandler:
                 if not getattr(self, '_first_frame_logged', False):
                     logging.info('grab_image_liveVis_PyMMCore: first frame received, shape=%s dtype=%s', image.shape, image.dtype)
                     self._first_frame_logged = True
+                recorder = getattr(self, '_metadata_recorder', None)
+                if recorder is not None:
+                    # "Store metadata": ns timestamps into the frame's own metadata
+                    # (so they reach the NDTiff below) and one row of the frame table.
+                    recorder.record(ndtiff_coordinates(event), metadata, recorder.stamp(metadata))
                 writer = getattr(self, '_ndtiff_writer', None)
                 if writer is not None:
                     # Storage first, and with backpressure: a frame the archive drops
@@ -1832,7 +1844,9 @@ class napariHandler:
         frame_nbytes = (int(self.shared_data.MILcore.get_image_width())
                          * int(self.shared_data.MILcore.get_image_height())
                          * int(core.getBytesPerPixel()))
-        dataset, writer = open_ndtiff_store(path, frame_nbytes)
+        recorder = getattr(self, '_metadata_recorder', None)
+        dataset, writer = open_ndtiff_store(
+            path, frame_nbytes, summary_metadata=getattr(recorder, 'summary', None))
         self._ndtiff_dataset = dataset
         self._ndtiff_writer = writer
         self.shared_data.pyMMCdataset = dataset
@@ -1853,6 +1867,43 @@ class napariHandler:
         finish_ndtiff_store(dataset, writer)
         self.shared_data.appendNewMDAdataset(dataset)
 
+    def _begin_metadata_recording(self, saving, dataset_path=None):
+        """Start the "Store metadata" recorder of this MDA, or leave it None.
+
+        Only for an acquisition that is being saved with the option on. Runs on the
+        acquisition worker: the summary reads the hardware state and every device
+        property once. See Core/acquisition_metadata.py.
+        """
+        self._metadata_recorder = None
+        shared_data = self.shared_data
+        if not saving or not getattr(shared_data, '_mdaStoreMetadata', False):
+            return None
+        try:
+            from glados_pycromanager.Core.acquisition_metadata import (
+                AcquisitionMetadataRecorder, build_summary)
+            plan = getattr(shared_data, '_mdaModeParams_useq', None)
+            summary = build_summary(shared_data, plan=plan, dataset_path=dataset_path)
+            self._metadata_recorder = AcquisitionMetadataRecorder(summary, dataset_path)
+        except Exception:
+            logging.exception('Could not start recording acquisition metadata')
+        return self._metadata_recorder
+
+    def _finish_metadata_recording(self, dataset_path=None, dataset=None, success=True):
+        """Write the metadata side-car files. Idempotent (the recorder is dropped)."""
+        recorder = getattr(self, '_metadata_recorder', None)
+        self._metadata_recorder = None
+        if recorder is None:
+            return None
+        try:
+            paths = recorder.finish(
+                dataset_path, success=success, dataset=dataset,
+                cancelled=bool(getattr(self.shared_data, '_mdaCancelRequested', False)))
+        except Exception:
+            logging.exception('Could not write the acquisition metadata files')
+            paths = None
+        self.shared_data.mdaMetadataPaths = paths
+        return paths
+
     def PyMMCore_startedAcqCallback(self,sequence: useq.MDASequence):
         logging.info("MDA sequence started")
         #This used to create an NDTiffDataset in a scratch TemporaryDirectory that
@@ -1871,6 +1922,11 @@ class napariHandler:
         if logging.getLogger(__name__).isEnabledFor(logging.INFO):
             logging.info(f'#nH - Updated preview requesting grab_image_liveVisualisation_and_liveAnalysis_savedFn at time {time.time()}')
         # shared_data.debugImageArrivalTimes.append(time.time())
+        recorder = getattr(self, '_metadata_recorder', None)
+        if recorder is not None:
+            # "Store metadata": the engine wrote this frame itself, so only its axes and
+            # hand-over time are known here; its tags are read back at the end.
+            recorder.record(axes)
         if self.acqstate:
             #Check if there is any reason to read the image:
             reasonToReadImage = False
@@ -2301,6 +2357,7 @@ class napariHandler:
                         #and run_mda() gets no output of its own.
                         ndtiff_output = output_path is not None and getattr(
                             shared_data.config.mda_config, 'mmcore_save_format', '') == MMCORE_NDTIFF_FORMAT
+                        self._begin_metadata_recording(output_path is not None, output_path)
                         if ndtiff_output:
                             self._open_ndtiff_store(output_path)
 
@@ -2332,7 +2389,10 @@ class napariHandler:
                         from glados_pycromanager.api.mda_armed import prepare_expected
                         prepare_expected(shared_data, output_path)
                         #Get the MDA plan
-                        mda_sequence_useq = shared_data._mdaModeParams_useq
+                        #A plain useq.MDASequence, or the event list of an MDAPlan
+                        #(repeat loops, Core/mda_plan.py).
+                        from glados_pycromanager.Core.mda_plan import plan_events
+                        mda_sequence_useq = plan_events(shared_data._mdaModeParams_useq)
                         #Actually start the MDA. `output` is what makes pymmcore-plus
                         #write the data; None keeps the old acquire-without-saving
                         #behaviour.
@@ -2365,6 +2425,7 @@ class napariHandler:
                         #frameReady is disconnected, so nothing submits any more: drain
                         #and finish the archive before anything reports or reads it.
                         self._finish_ndtiff_store()
+                        self._finish_metadata_recording(output_path)
                         self.shared_data.MILcore.core.mda.events.sequenceStarted.disconnect(connected_callback_startedAcq)
                         self.shared_data.MILcore.core.mda.events.sequenceFinished.disconnect(connected_callback_finishedAcq)
                         self.shared_data.MILcore.core.mda.events.sequenceCanceled.disconnect(connected_callback_cancelledAcq)
@@ -2380,6 +2441,11 @@ class napariHandler:
                             acq_kwargs['image_saved_fn'] = self.grab_image_liveVisualisation_and_liveAnalysis_savedFn
                         logging.debug("Starting mda acq at location %s,%s", savefolder, savename)
                         acq = self._run_pycromanager_mda(Acquisition, acq_kwargs)
+                        #"Store metadata": the side-car files, next to the finished dataset
+                        if getattr(self, '_metadata_recorder', None) is not None:
+                            finished_dataset = acq.get_dataset() if acq is not None else None
+                            self._finish_metadata_recording(
+                                getattr(finished_dataset, 'path', None), dataset=finished_dataset)
 
                     self.shared_data.mdaMode = False
                     self.acqstate = False #End the MDA acq state
@@ -2411,6 +2477,8 @@ class napariHandler:
             # Same for the NDTiff archive: finish what was written rather than
             # leaving an unindexed dataset behind. Idempotent.
             self._finish_ndtiff_store()
+            # And the metadata side-car files, if the branch never got to them.
+            self._finish_metadata_recording(success=False)
             if not mda_done_reported:
                 self._report_failed_mda(parent)
             self._worker_stopped_event.set()
@@ -2447,7 +2515,9 @@ class napariHandler:
                     # tell API clients (mda.armed) once it reports a running sequence.
                     from glados_pycromanager.api.mda_armed import (
                         prepare_expected, watch_pycromanager_armed)
-                    prepare_expected(shared_data, _pycromanager_expected_path(acq))
+                    expected_path = _pycromanager_expected_path(acq)
+                    prepare_expected(shared_data, expected_path)
+                    self._begin_metadata_recording(bool(acq_kwargs.get('directory')), expected_path)
                     watch_pycromanager_armed(shared_data)
                     acq.acquire(events)
         except Exception as exc:
@@ -2919,6 +2989,11 @@ class dockWidget_MDA(dockWidgets):
                             storage_folder = mdaInfo['storage_folder'],
                             storage_file_name = mdaInfo['storage_file_name'],
                             order = mdaInfo['order'],
+                            #Added later: .get(), or a state file from before repeats
+                            #existed would reset the whole panel to its defaults.
+                            loop_order = mdaInfo.get('loop_order'),
+                            repeats = mdaInfo.get('repeats'),
+                            store_metadata = mdaInfo.get('store_metadata', True),
                             GUI_show_exposure = mdaInfo['GUI_show_exposure'], 
                             GUI_show_xy = mdaInfo['GUI_show_xy'], 
                             GUI_show_z = mdaInfo['GUI_show_z'], 

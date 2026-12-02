@@ -93,14 +93,48 @@ def parse_sequence(sequence):
         raise BadRequest(f"invalid MDA sequence: {exc}")
 
 
+def parse_plan(sequence, loop_order=None, repeats=None):
+    """The plan to acquire: the sequence itself, or an `MDAPlan` when `repeats` are given
+    (`Core/mda_plan.py`). `loop_order` lists the loops outermost first, mixing the
+    sequence's axis letters with repeat keys: ``["r2", "p", "r1", "z", "t"]``."""
+    from glados_pycromanager.Core.mda_plan import build_plan
+    seq = parse_sequence(sequence)
+    try:
+        return build_plan(seq, loop_order, repeats)
+    except (ValueError, TypeError) as exc:
+        raise BadRequest(f"invalid MDA plan: {exc}")
+
+
+def _plan_problems(shared_data, plan, saving):
+    from glados_pycromanager.Core.mda_plan import plan_problems
+    pycro, save_format = False, None
+    try:
+        import glados_pycromanager.Core.microscopeInterfaceLayer as MIL
+        pycro = shared_data.MILcore.MI() != MIL.MicroscopeInstance.MMCORE_PLUS
+    except Exception:  # noqa: BLE001 -- no backend bound (tests)
+        pass
+    if saving and not pycro:
+        save_format = getattr(getattr(getattr(shared_data, "config", None), "mda_config", None),
+                              "mmcore_save_format", None)
+    return plan_problems(plan, pycromanager_backend=pycro, save_format=save_format)
+
+
 def start_mda(ctx, sequence, *, save_folder: str = "", save_name: str = "",
               layer_name: str | None = "MDA", exposure_ms=None, focus_device=None,
-              stop_live: bool = True) -> dict:
+              stop_live: bool = True, loop_order=None, repeats=None,
+              store_metadata: bool = True) -> dict:
     """Start an MDA from a useq-schema sequence. Returns at once; completion is
-    the ``mda.finished`` event (``GET /mda`` reports progress meanwhile)."""
+    the ``mda.finished`` event (``GET /mda`` reports progress meanwhile).
+
+    `repeats` / `loop_order` add counted repeat loops (see `parse_plan`);
+    `store_metadata` writes the per-frame metadata side-car files of a saved run.
+    """
     ctx.require_gui("an MDA")
     sd = ctx.shared_data
-    seq = parse_sequence(sequence)
+    seq = parse_plan(sequence, loop_order, repeats)
+    problems = _plan_problems(sd, seq, bool(save_folder))
+    if problems:
+        raise BadRequest("this MDA plan cannot be acquired: " + " ".join(problems))
     if getattr(sd, "mdaMode", False):
         raise Busy("an MDA is already running")
     if getattr(sd, "liveMode", False):
@@ -123,18 +157,24 @@ def start_mda(ctx, sequence, *, save_folder: str = "", save_name: str = "",
         "id": acquisition_id, "started": time.time(), "layer_name": layer_name,
         "save_folder": save_folder, "save_name": save_name,
         "events": _count_events(seq), "frames_at_start": sd.latest_frame.counter,
+        "store_metadata": bool(store_metadata),
     }
     ctx.gui_call(_start, sd, seq, seq, [save_folder or "", save_name or ""], layer_name,
-                 done_slot=_api_mda_done, acquisition_id=acquisition_id)
-    return {"acquisition_id": acquisition_id, "events": sd._api_mda_info["events"],
-            "sequence": seq.model_dump(mode="json", exclude_unset=True)}
+                 done_slot=_api_mda_done, acquisition_id=acquisition_id,
+                 store_metadata=bool(store_metadata))
+    from glados_pycromanager.Core.mda_plan import is_plan, plan_to_dict
+    plan = plan_to_dict(seq)
+    out = {"acquisition_id": acquisition_id, "events": sd._api_mda_info["events"],
+           "sequence": plan["sequence"], "loop_order": plan["loop_order"],
+           "repeats": plan["repeats"]}
+    if is_plan(seq):
+        out["sizes"] = seq.sizes()
+    return out
 
 
 def _count_events(seq):
-    try:
-        return len(list(seq.iter_events()))
-    except Exception:  # noqa: BLE001
-        return None
+    from glados_pycromanager.Core.mda_plan import plan_event_count
+    return plan_event_count(seq)
 
 
 def cancel_mda(ctx) -> dict:
@@ -203,6 +243,9 @@ def describe_last(ctx) -> dict:
     kind, data = _finished_data(sd)
     out = {"kind": kind, "path": last_acquisition_path(sd),
            "running": bool(getattr(sd, "mdaMode", False))}
+    paths = getattr(sd, "mdaMetadataPaths", None) or {}
+    out["metadata_path"] = paths.get("metadata")
+    out["frames_path"] = paths.get("frames")
     if kind == "ndtiff":
         try:
             out["axes"] = {str(k): _axis_values(v) for k, v in dict(data.axes).items()}
@@ -259,6 +302,20 @@ def read_last_frame(ctx, axes: dict | None = None, index=None):
     except Exception as exc:  # noqa: BLE001
         raise NotFound(f"no frame at index {idx}: {exc}")
     return image, {"index": idx, "shape": list(data.shape)}
+
+
+def last_metadata(ctx, frames: bool = False) -> dict:
+    """The "Store metadata" side-car files of the last saved acquisition: the summary
+    (plan, hardware state, every device property) and, with `frames`, the frame table."""
+    paths = getattr(ctx.shared_data, "mdaMetadataPaths", None)
+    if not paths:
+        raise NotFound("the last acquisition stored no metadata (it was not saved, "
+                       "store_metadata was off, or it is still running)")
+    from glados_pycromanager.Core.acquisition_metadata import read_sidecars
+    try:
+        return read_sidecars(paths, frames=bool(frames))
+    except OSError as exc:
+        raise NotFound(f"the metadata files are gone: {exc}")
 
 
 def require_backend(ctx):

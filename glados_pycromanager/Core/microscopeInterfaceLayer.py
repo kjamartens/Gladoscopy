@@ -526,6 +526,31 @@ class MicroscopeInterfaceLayer:
         return settings
 
     @_hardware_locked
+    def get_system_state_cache(self) -> dict:
+        """Every device property the core has cached, as ``{device: {property: value}}``.
+
+        One call into the core (the cache, so no device is queried). Used for the
+        device-property snapshot of a saved acquisition (Core/acquisition_metadata.py).
+        The Java bridge would need three round trips per property to walk the
+        Configuration object, so there its verbose dump is parsed instead.
+        """
+        if self._mi == MicroscopeInstance.PYCROMANAGER_JAVA:
+            from glados_pycromanager.Core.acquisition_metadata import _parse_verbose_state
+            return _parse_verbose_state(self.core.get_system_state_cache().get_verbose())
+        elif self._mi == MicroscopeInstance.PYCROMANAGER_PYTHON:
+            config = self.core.get_system_state_cache()
+        elif self._mi == MicroscopeInstance.MMCORE_PLUS:
+            config = self.core.getSystemStateCache(native=True)
+        else:
+            raise ValueError("Unsupported microscope interface type for get_system_state_cache.")
+        state = {}
+        for i in range(config.size()):
+            setting = config.getSetting(i)
+            state.setdefault(setting.getDeviceLabel(), {})[setting.getPropertyName()] = \
+                setting.getPropertyValue()
+        return state
+
+    @_hardware_locked
     def get_current_config(self, config_group) -> str:
         """
         Get the current configuration for a specific configuration group.

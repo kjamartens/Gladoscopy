@@ -292,3 +292,111 @@ def test_settings_from_config_parses_strings():
     assert s.require_token is True and s.port == 9000
     assert s.allowed_origins == ("http://a:1", "http://b:2")
     assert json.loads(json.dumps(s.allowed_origins))
+
+
+# ------------------------------------------------- repeats and stored metadata
+
+
+@pytest.fixture
+def started(monkeypatch):
+    """Capture what the route hands to `MDAGlados.start_mda` instead of acquiring."""
+    import glados_pycromanager.Core.MDAGlados as mda_mod
+
+    calls = []
+    monkeypatch.setattr(mda_mod, "start_mda",
+                        lambda *args, **kwargs: calls.append((args, kwargs)))
+    return calls
+
+
+_ZT = {"axis_order": "zt", "time_plan": {"interval": 0, "loops": 4},
+       "z_plan": {"range": 2, "step": 1}}
+
+
+def test_mda_with_repeats_builds_a_plan(api, started):
+    from glados_pycromanager.Core.mda_plan import is_plan
+
+    client, *_ = api
+    r = client.post("/api/v1/mda", json={
+        "sequence": _ZT, "repeats": {"r1": {"count": 5}}, "loop_order": ["r1", "z", "t"]})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["events"] == 60
+    assert out["loop_order"] == ["r1", "z", "t"]
+    assert out["repeats"] == {"r1": {"count": 5, "interval_s": 0.0}}
+    assert out["sizes"] == {"r1": 5, "z": 3, "time": 4}
+    (args, kwargs), = started
+    assert is_plan(args[1]) and args[1].n_events == 60
+    assert kwargs["store_metadata"] is True
+
+
+def test_mda_without_repeats_is_the_plain_sequence(api, started):
+    import useq
+
+    client, *_ = api
+    r = client.post("/api/v1/mda", json={"sequence": _ZT, "store_metadata": False})
+    assert r.status_code == 200, r.text
+    assert r.json()["events"] == 12 and r.json()["repeats"] == {}
+    (args, kwargs), = started
+    assert isinstance(args[1], useq.MDASequence)
+    assert kwargs["store_metadata"] is False
+
+
+@pytest.mark.parametrize("body, message", [
+    ({"repeats": {"r1": {"count": 2}}, "loop_order": ["r2", "z", "t"]}, "not defined"),
+    ({"repeats": {"loop": {"count": 2}}}, "not a repeat key"),
+    ({"sequence": {**_ZT, "time_plan": {"interval": 1, "loops": 4}},
+      "repeats": {"r1": {"count": 2, "interval_s": 5}}}, "Only one loop"),
+])
+def test_mda_refuses_a_plan_that_cannot_run(api, started, body, message):
+    client, *_ = api
+    r = client.post("/api/v1/mda", json={"sequence": _ZT, **body})
+    assert r.status_code == 400 and message in r.json()["detail"], r.text
+    assert started == []
+
+
+def test_mda_repeat_count_is_validated_by_the_schema(api, started):
+    client, *_ = api
+    r = client.post("/api/v1/mda", json={"sequence": _ZT, "repeats": {"r1": {"count": 0}}})
+    assert r.status_code == 422 and started == []
+
+
+def test_last_metadata_serves_the_sidecar_files(api, tmp_path):
+    from glados_pycromanager.Core.acquisition_metadata import AcquisitionMetadataRecorder
+
+    client, sd, *_ = api
+    assert client.get("/api/v1/mda/last/metadata").status_code == 404
+    recorder = AcquisitionMetadataRecorder({"backend": "test"}, str(tmp_path / "run_1"))
+    for t in range(3):
+        recorder.record({"r1": 0, "time": t})
+    sd.mdaMetadataPaths = recorder.finish()
+
+    summary = client.get("/api/v1/mda/last/metadata").json()
+    assert summary["summary"]["frames_recorded"] == 3 and "rows" not in summary
+    full = client.get("/api/v1/mda/last/metadata?frames=true").json()
+    assert full["columns"][:3] == ["frame", "r1", "time"] and len(full["rows"]) == 3
+    last = client.get("/api/v1/mda/last").json()
+    assert last["metadata_path"] == sd.mdaMetadataPaths["metadata"]
+    assert last["frames_path"] == sd.mdaMetadataPaths["frames"]
+
+
+def test_last_frame_addresses_a_repeat_axis(api):
+    import numpy as np
+
+    client, sd, *_ = api
+
+    class FakeNDTiffDataset:
+        axes = {"r1": [0, 1], "time": [0, 1]}
+        image_height, image_width = 4, 4
+        path = "C:/data/acq_1"
+        reads = []
+
+        def read_image(self, **axes):
+            self.reads.append(axes)
+            return np.zeros((4, 4), dtype=np.uint16)
+
+    sd.mdaCurrentDataset = FakeNDTiffDataset()
+    r = client.get("/api/v1/mda/last/frame?r1=1&time=0")
+    assert r.status_code == 200, r.text
+    read = {k: v for k, v in FakeNDTiffDataset.reads[-1].items() if v is not None}
+    assert read == {"r1": 1, "time": 0}
+

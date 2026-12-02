@@ -62,7 +62,8 @@ class _Shared(SimpleNamespace):
 
 def _run(shared, acquire_error=None):
     factory = lambda **kw: _FakeAcquisition(shared._log, acquire_error, **kw)  # noqa: E731
-    handler = SimpleNamespace(shared_data=shared)
+    handler = SimpleNamespace(shared_data=shared,
+                              _begin_metadata_recording=lambda saving, path=None: None)
     return napariHandler._run_pycromanager_mda(handler, factory, {'directory': None})
 
 
@@ -94,7 +95,8 @@ def test_engine_error_after_a_cancel_ends_as_a_cancel():
             shared._mdaCancelRequested = True   # Stop clicked mid-acquisition
             raise err
 
-    handler = SimpleNamespace(shared_data=shared)
+    handler = SimpleNamespace(shared_data=shared,
+                              _begin_metadata_recording=lambda saving, path=None: None)
     acq = napariHandler._run_pycromanager_mda(
         handler, lambda **kw: _CancelThenFail(log, **kw), {})
     assert isinstance(acq, _CancelThenFail)

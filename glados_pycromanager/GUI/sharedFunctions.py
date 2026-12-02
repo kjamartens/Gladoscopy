@@ -811,6 +811,11 @@ class Shared_data(QObject):
             from useq.pycromanager import to_pycromanager
             value = to_pycromanager(value)
             self._mdaModeParams_raw = value  # cache the converted list
+        elif hasattr(value, 'to_pycromanager'):
+            # An `MDAPlan` (Core/mda_plan.py): a sequence with repeat loops. Its event
+            # dicts carry the repeat keys as extra axes.
+            value = value.to_pycromanager()
+            self._mdaModeParams_raw = value
         return value
 
     @_mdaModeParams.setter

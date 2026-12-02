@@ -504,6 +504,108 @@ two buttons sat in the unrelated debug-button row).
 
 `Core/MDAGlados.py` is the multi-dimensional acquisition layer that talks to MIL.
 
+### MDA plans with repeat loops, and "Store metadata" (2026-12-02)
+
+**Plan model: `Core/mda_plan.py`** (no Qt, no napari).
+
+- `build_plan(sequence, loop_order, repeats)` returns the plain `useq.MDASequence` when there
+  are no repeats, so those acquisitions take the code path they always took. With repeats it
+  returns an `MDAPlan`.
+- A repeat key (`r1`, `r2`, ...) is used verbatim as the event index key, the pycromanager
+  `axes` key, the NDTiff axis and the napari axis label. There is no name mapping anywhere.
+- `loop_order` lists every loop outermost first and mixes axis letters with repeat keys.
+  `MDAPlan.events()` walks `itertools.product` over the levels and copies the base
+  sequence's event for each hit, so useq's own skips (`acquire_every`, `do_stack`) survive.
+- Anything that holds "the plan" may now hold an `MDAPlan`: `MDAGlados.mda_useq`,
+  `shared_data._mdaModeParams_useq`, and what the API passes to `start_mda`. Use the module
+  helpers (`plan_events`, `plan_event_count`, `plan_problems`, `plan_to_dict`, `is_plan`)
+  instead of calling `MDASequence` methods on it. `Shared_data._mdaModeParams` converts
+  either lazily (anything with `to_pycromanager`).
+- The display path needed no change: it is generic over the keys of each event's `axes`.
+  The two places that were not: `_backfill_missing_slices` now reads
+  `dataset.read_image(**expected_axes)`, and the MMCORE_PLUS branch passes
+  `plan_events(...)` to `run_mda`.
+
+**Timing: at most one timed level per plan** (the Time axis or one repeat with an interval).
+`MDAPlan.problems(pycromanager_backend=, save_format=)` lists why a plan cannot run; the
+panel shows it and refuses Acquire, the API answers 400.
+
+- PyMMCorePlus: pass k gets `min_start_time = k x interval`, and the first event of each
+  fresh pass through the timed loop gets `reset_event_timer=True`.
+- pymmcore-plus' `EventCombiner` keeps two events apart only when their `t` index differs
+  as well as their start time, so passes of a timed repeat with no time loop inside would be
+  fused into one burst. The registered engine therefore overrides `event_iterator` with
+  `GUI_napari.iter_events_split_at_start_times` (flushes the combiner when
+  `min_start_time` changes).
+- pycromanager (Python and Java): `min_start_time` counts from the start of the run and
+  cannot be reset, so a timed level is accepted only when no loop with count > 1 encloses it.
+- pymmcore-plus writes a non-`MDASequence` event stream as a flat `(t, y, x)` OME file, so
+  repeats are refused with `ome-zarr` / `ome-tiff`. NDTiff and `none` are fine.
+
+**Panel: `ui/widgets/loop_order_table.py`'s `LoopOrderTable`** replaced the order dropdown
+(`orderDropdown` is gone; `_refillOrderDropdown` became `_syncLoopRows`).
+
+- `MDAGlados.loop_order` (list) and `.repeats` (`{key: {count, interval_s}}`) are plain JSON
+  attributes, so `glados_state.json` and recipes store them through the generic paths.
+  `self.order` stays as the physical letters; a state or recipe without `loop_order` is
+  rebuilt from it. Read the new keys with `.get()`.
+- `_buildPlanFromAttributes()` is the widget-free tail of `get_MDA_events_from_GUI`: it sets
+  `mda_useq` and `plan_problems` and clears `_mda`. Source-text test pins moved there.
+- **Recipe load now calls it** (`nodz_main.py`, after the attribute loop). Before, a loaded
+  node's `mda_useq` stayed the creation-time plan, which is the one PyMMCorePlus runs.
+- `loopOrderEditor` and `plan_problems` are in `storingExceptions`; `plan_problems` is in
+  `mdaattr_skip`.
+- The table's rows are as tall as the dock stylesheet's item padding makes them:
+  `setDefaultSectionSize` / `setMinimumSectionSize` on the vertical header had no effect.
+
+**Store metadata: `Core/acquisition_metadata.py`'s `AcquisitionMetadataRecorder`.**
+
+- One per saved MDA with the option on (`shared_data._mdaStoreMetadata`, set by `start_mda`
+  and `MDA_acq_from_Node`). `napariHandler._begin_metadata_recording` creates it on the
+  acquisition worker; `_finish_metadata_recording` writes the files and sets
+  `shared_data.mdaMetadataPaths` (cleared by `_reset_mda_cancel_state`). The worker's
+  `finally` calls finish again; it is idempotent.
+- `stamp(metadata)` adds `Glados_ReceivedTime_ns` (monotonic, since the recorder started) and
+  `Glados_WallClock_ns` to the frame's own dict; `record(axes, metadata, stamps)` adds a
+  table row. Hooks: `grab_image_liveVis_PyMMCore` (before `submit_ndtiff_frame`, so the
+  stamps reach the NDTiff), `grab_image_liveVisualisation_and_liveAnalysis` (before the
+  dict is returned to pycromanager), and the `_savedFn` path (axes only).
+- **`elapsed_time_ns` / `_ms` are computed at `finish`** (`_fill_elapsed_times`) from
+  `TimeReceivedByCore`, relative to the earliest frame. MM's `ElapsedTime-ms` (and
+  `ImageNumber`) restart at every sequence acquisition, i.e. each hardware burst (each
+  z-step of a z/t plan on PyMMCorePlus), which the user rightly read as wrong. The raw tag
+  is the `mm_elapsed_time_ms` column and only the fallback when no frame has a core time
+  (`elapsed_time_source` in the summary says which).
+- For engine-written datasets (Java, the Python `saved` path) `finish(dataset=)` reads each
+  frame's tags back from the finished NDTiff (`fill_from_dataset`).
+- Output: `<acq>_metadata.json` and `<acq>_frames.csv` **inside the dataset folder**
+  (`run_1/run_1_metadata.json`; the user asked for this), or next to the dataset when it is
+  a single file (`.ome.tiff`). `sidecar_paths` reads folder-or-file off the disk, so it is
+  only called at `finish`, once the dataset exists. The NDTiff reader ignores the two files.
+  Axis columns are in loop order. Nothing is written for an unsaved run.
+- The summary has `glados_version` and `glados_commit` (`glados_commit()` reads `.git`
+  directly: HEAD, the ref file or `packed-refs`, worktrees included; no `git` process,
+  which would flash a console under `gladosw`). None outside a checkout.
+- The summary's device-property snapshot is one call, `MIL.get_system_state_cache()`
+  (`@_hardware_locked`; the Java branch parses the Configuration's verbose dump, since
+  walking it costs three bridge round trips per property). `open_ndtiff_store(...,
+  summary_metadata=)` puts the summary into the PyMMCorePlus NDTiff.
+
+**API:** `POST /mda` takes `repeats`, `loop_order`, `store_metadata`; `GET /mda/last/metadata`
+(`?frames=true`); `GET /mda/last/frame` takes any axis name as a query parameter;
+`mda.started` gains `loop_order` / `store_metadata`, `mda.finished` gains `metadata_path`.
+
+**Verified** in the running app through the API on PyMMCorePlus and the Python backend
+(`MMConfig_demo.cfg`): `r1x3 > z5 > t13` gives a `(3, 13, 5, 512, 512)` layer labelled
+`r1, time, z`, 195 rows, and a timed outer repeat starts its passes 1.0 s apart. **The Java
+backend is untested** (no running Micro-Manager on the dev machine).
+
+Tests: `test_mda_plan.py`, `test_mda_plan_dimensions.py`, `test_mda_loop_order_ui.py`,
+`test_acquisition_metadata.py`, `test_mda_repeats_metadata_demo.py` (slow, demo camera),
+`test_api_routes.py`. Tests that call `_run_pycromanager_mda` or `MDA_acq_from_Node` on a
+`SimpleNamespace` need `_begin_metadata_recording` on it (`_planProblems` is read with
+`getattr`).
+
 ### Acquisition storage and scratch directories
 
 Two backends, two data shapes. The pycromanager backends append an NDTiff `Dataset`

@@ -164,7 +164,41 @@ def _build_armed_publishing_mda_engine_class(base):
             self._glados_publish_armed()
             yield from super().exec_single_event(event)
 
+        def event_iterator(self, events):
+            if not self.use_hardware_sequencing:
+                yield from events
+                return
+            yield from iter_events_split_at_start_times(self.mmcore, events)
+
     return ArmedPublishingMDAEngine
+
+
+def iter_events_split_at_start_times(core, events):
+    """pymmcore-plus' `iter_sequenced_events`, never merging across a start time.
+
+    Its `EventCombiner` refuses to fuse two events into one hardware-triggered burst
+    only when their ``t`` index *and* their ``min_start_time`` differ. The passes of a
+    timed repeat loop (`Core/mda_plan.py`) differ in ``min_start_time`` alone, so they
+    would become one burst and the interval between them would be lost. Flushing the
+    combiner whenever the start time changes keeps each pass its own event; for a plain
+    timed Time axis that is what the combiner already did. Stays lazy.
+    """
+    from pymmcore_plus.core._sequencing import EventCombiner
+    combiner = EventCombiner(core)
+    last_start = None
+    for event in events:
+        start = event.min_start_time or 0.0
+        if last_start is not None and start != last_start:
+            flushed = combiner.flush()
+            if flushed is not None:
+                yield flushed
+        last_start = start
+        flushed = combiner.feed_event(event)
+        if flushed is not None:
+            yield flushed
+    leftover = combiner.flush()
+    if leftover is not None:
+        yield leftover
 
 
 #Buffer the Python backend's start_headless allocates before _allocate_circular_buffer

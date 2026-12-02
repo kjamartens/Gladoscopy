@@ -4,9 +4,9 @@
 
 The Multi-D acquisition tab covers and extends Micro-Manager's Multi-D acquisition:
 
-- **Dimensions**: which of XY, Z, Channel, Time and Storage to use, and the **Order** in which the
-  dimensions are run. For example `zt` goes to Z position 1, records all time points, moves to Z
-  position 2, records all time points, and so on.
+- **Dimensions**: which of XY, Z, Channel, Time and Storage to use.
+- **Loop order**: the order in which the dimensions are run, and any repeats. See
+  [Loop order and repeats](#loop-order-and-repeats).
 - **Exposure**: the exposure time, in milliseconds.
 - **Time**: the number of time points and the interval (the minimum time between consecutive frames).
   With the pycromanager backends the interval does not combine with XY, Z or Channel, by
@@ -20,6 +20,70 @@ The Multi-D acquisition tab covers and extends Micro-Manager's Multi-D acquisiti
 - **Channel**: several channels, each with its own exposure time.
 - **Storage**: the folder and file name. Without Storage the acquisition is kept only temporarily and
   deleted afterwards. With the PyMMCorePlus backend the file format is set in *Adv. settings*
-  (NDTiff by default, or OME-TIFF / OME-Zarr).
+  (NDTiff by default, or OME-TIFF / OME-Zarr). **Store metadata** is described
+  [below](#store-metadata).
 
 **Acquire** runs the acquisition and shows it in napari as it comes in.
+
+## Loop order and repeats
+
+The **Loop order** table has one row per enabled dimension, the outermost loop at the top. With
+Z above Time, Glados goes to Z position 1, records all time points, moves to Z position 2, records
+all time points, and so on. **Move Up** and **Move Down** change the order.
+
+**Add repeat** adds a counted loop above the selected row. A repeat runs the row below it, and
+everything inside that, **Count** times. You can add as many as you need and move them anywhere:
+
+| Loop order (top to bottom) | What runs |
+|---|---|
+| Repeat r1 (10), Z, Time | The whole z-stack with its time points, 10 times. |
+| Repeat r2 (3), XY, Repeat r1 (10), Z, Time | At each position: the z-stack 10 times. The whole tour of positions: 3 times. |
+| Repeat r3 (2), Channel, Repeat r2 (3), XY, Repeat r1 (10), Z, Time | All of the above for each channel, and all of that twice. |
+
+The line under the table shows the resulting plan and the total number of frames, for example
+`r1×10 > z×5 > t×13 = 650 frames`.
+
+Each repeat is an axis of the data, named after its key (`r1`, `r2`, ...): it gets its own slider
+in napari and its own axis in the saved NDTiff dataset.
+
+A repeat can have an **Interval (s)**: pass *k* of that loop then starts no earlier than
+*k* × interval after its first pass started. Two limits apply:
+
+- Only one loop of a plan can have an interval: the Time dimension or one repeat.
+- With the pycromanager backends (Python and Java) the loop with the interval must be the
+  outermost one, because pycromanager counts start times from the start of the run. PyMMCorePlus
+  has no such limit.
+
+Glados shows a warning under the table, and does not start the acquisition, while a plan breaks
+one of these rules. With PyMMCorePlus, a plan with repeats cannot be saved as OME-TIFF or OME-Zarr
+(pymmcore-plus would write it as one flat stack); use NDTiff.
+
+## Store metadata
+
+With **Store metadata** checked (the default), a saved acquisition gets two extra files in its
+own folder (next to the file, for an OME-TIFF):
+
+- `<name>_metadata.json`: the plan (sequence, loop order, repeats), the backend, exposure, pixel
+  size, ROI, the Glados version and git commit, and the value of every device property at
+  the start of the run.
+- `<name>_frames.csv`: one row per frame, with the frame's position on every axis and its
+  timestamps.
+
+| Column | Meaning |
+|---|---|
+| `received_time_ns` | Nanoseconds from the start of the acquisition to the moment Glados received the frame (a monotonic clock). |
+| `wall_clock_ns` | The same moment as nanoseconds since 1970 (the system clock). |
+| `elapsed_time_ms`, `elapsed_time_ns` | Time since the first frame of the acquisition, taken from the moment Micro-Manager's core received each frame from the camera (microsecond resolution). Use this for frame-to-frame timing. |
+| `time_received_by_core` | That moment as a date and time (Micro-Manager's `TimeReceivedByCore` tag). |
+| `mm_elapsed_time_ms`, `image_number` | Micro-Manager's `ElapsedTime-ms` and `ImageNumber` tags as reported. Both restart at every hardware-triggered burst, for example at each Z step when the time interval is 0. |
+| `exposure_ms`, `x_um`, `y_um`, `z_um` | Exposure and stage position, where the engine reports them. |
+
+`received_time_ns` is when the frame reached Glados, which can be well after the exposure: in a
+hardware-triggered burst the frames wait in Micro-Manager's buffer until Glados collects them.
+`elapsed_time_ns` does not have that delay.
+
+The two Glados timestamps are also written into each frame's metadata inside the NDTiff dataset
+(`Glados_ReceivedTime_ns`, `Glados_WallClock_ns`), and with PyMMCorePlus the summary is stored as
+the dataset's summary metadata. This is not possible for OME-TIFF and OME-Zarr, where only the two
+files are written, or for the Java backend, whose engine writes the frames itself; there the frame
+table is completed from the finished dataset.

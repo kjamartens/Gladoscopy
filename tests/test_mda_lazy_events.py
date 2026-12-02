@@ -71,7 +71,10 @@ def test_the_rebuild_no_longer_converts(mda_cls):
     code = "\n".join(l for l in source.splitlines() if not l.strip().startswith("#"))
     assert "to_pycromanager(" not in code
     assert not re.search(r"\{self\.mda\}", code), "an eager f-string would force the conversion"
-    assert code.index("self.mda_useq = useq.MDASequence(") < code.index("self._mda = None")
+    assert "self._buildPlanFromAttributes()" in code
+    build = inspect.getsource(mda_cls._buildPlanFromAttributes)
+    assert "to_pycromanager(" not in build
+    assert build.index("self.mda_useq = build_plan(") < build.index("self._mda = None")
 
 
 def test_first_read_converts_and_caches(host):

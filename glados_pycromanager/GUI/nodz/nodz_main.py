@@ -1057,7 +1057,7 @@ class Nodz(QtWidgets.QGraphicsView):
                     #Skip some attributes in nodes_mda:
                     #`_mda` is the backing store of MDAGlados' lazy `mda` property (T-H2);
                     #`mda` itself is not in vars(), so it is stored explicitly below.
-                    mdaattr_skip = ['MDA_completed','MM_JSON','core','data','shared_data','gui','layout','nodeInfo','xypositionListWidget_XYGridManager','mda_useq','_mda','_pendingInitialMDAKwargs']
+                    mdaattr_skip = ['MDA_completed','MM_JSON','core','data','shared_data','gui','layout','nodeInfo','xypositionListWidget_XYGridManager','mda_useq','_mda','_pendingInitialMDAKwargs','plan_problems']
                     for attr in vars(nodeInst.mdaData):
                         if attr not in mdaattr_skip:
                             #Also check if it's a Qtpy object:
@@ -1288,6 +1288,16 @@ class Nodz(QtWidgets.QGraphicsView):
                     correctedmdadata = convert_to_correct_type(data['NODES_MDA'][name])
                     for attr in data['NODES_MDA'][name]:
                         setattr(node.mdaData,attr,correctedmdadata[attr]) #type:ignore
+                    #The attributes are back, but `mda_useq` (the plan PyMMCorePlus runs,
+                    #and the one that carries repeat loops) is not stored: rebuild it, or
+                    #the node keeps the plan it was created with.
+                    try:
+                        storedEvents = getattr(node.mdaData, '_mda', None)
+                        node.mdaData._buildPlanFromAttributes() #type:ignore
+                    except Exception as exc:
+                        node.mdaData._mda = storedEvents #type:ignore
+                        logging.warning('Could not rebuild the MDA plan of node %s from its '
+                                        'stored settings (%s); using its stored event list.', name, exc)
 
                 
             #Restore MM-config-changing data

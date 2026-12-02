@@ -48,10 +48,19 @@ import glados_pycromanager.Core.microscopeInterfaceLayer as MIL
 import glados_pycromanager.GUI.utils as utils
 from glados_pycromanager.GUI.MMcontrols import ConfigInfo
 from glados_pycromanager.GUI.utils import CustomMainWindow
+from glados_pycromanager.Core.mda_plan import (
+    build_plan,
+    is_plan,
+    is_repeat_key,
+    plan_event_count,
+    plan_problems,
+)
+from glados_pycromanager.ui.widgets.loop_order_table import LoopOrderTable
 from glados_pycromanager.ui.layout import (
     LANDSCAPE,
     PORTRAIT,
     ROLE_PRIMARY,
+    ROLE_WARNING,
     TALL,
     WIDE,
     FlowRow,
@@ -480,7 +489,8 @@ def claim_mda_done_signal(shared_data, slot):
 
 
 def start_mda(shared_data, events, useq_sequence, save_loc, layer_name=None, *,
-              done_slot=None, active_object=None, acquisition_id=None):
+              done_slot=None, active_object=None, acquisition_id=None,
+              store_metadata=True):
     """Hand an MDA plan to the acquisition machinery and start it. GUI thread.
 
     The part of starting an MDA that does not depend on the MDA panel: where to
@@ -497,8 +507,14 @@ def start_mda(shared_data, events, useq_sequence, save_loc, layer_name=None, *,
         active_object: recorded as `shared_data.activeMDAobject`.
         acquisition_id: the id the ``mda.started`` / ``mda.armed`` events carry;
             a fresh one when None (`api.mda_armed.begin_mda_run`).
+        store_metadata: record per-frame metadata and write the side-car files
+            (`Core/acquisition_metadata.py`).
+
+    `useq_sequence` (and `events`) may be an `MDAPlan` (repeat loops) instead of a
+    `useq.MDASequence`.
     """
     _reset_mda_cancel_state(shared_data)
+    shared_data._mdaStoreMetadata = bool(store_metadata)
     shared_data._mdaModeSaveLoc = list(save_loc)
     shared_data._mdaModeParams = events
     shared_data._mdaModeParams_useq = useq_sequence
@@ -510,8 +526,11 @@ def start_mda(shared_data, events, useq_sequence, save_loc, layer_name=None, *,
         from glados_pycromanager.api.mda_armed import begin_mda_run
         run_id = begin_mda_run(shared_data, acquisition_id)
         shared_data._mdaLayerName = layer_name
+        from glados_pycromanager.Core.mda_plan import plan_to_dict
         publish(shared_data, 'mda', 'started', id=run_id, layer_name=layer_name,
-                save_folder=save_loc[0], save_name=save_loc[1])
+                save_folder=save_loc[0], save_name=save_loc[1],
+                loop_order=plan_to_dict(useq_sequence)['loop_order'],
+                store_metadata=bool(store_metadata))
     except ImportError:
         pass
     shared_data.mdaMode = True
@@ -531,6 +550,7 @@ def _reset_mda_cancel_state(shared_data) -> None:
     """
     shared_data._mdaCancelRequested = False
     shared_data._mdaModeAcqData = None
+    shared_data.mdaMetadataPaths = None
 
 
 def cancel_mda(shared_data) -> bool:
@@ -602,8 +622,11 @@ class MDAGlados(CustomMainWindow):
         if events is None:
             sequence = getattr(self, 'mda_useq', None)
             if sequence is not None:
-                from useq.pycromanager import to_pycromanager
-                events = to_pycromanager(sequence)
+                if hasattr(sequence, 'to_pycromanager'):  # an MDAPlan (repeat loops)
+                    events = sequence.to_pycromanager()
+                else:
+                    from useq.pycromanager import to_pycromanager
+                    events = to_pycromanager(sequence)
                 self._mda = events
         return events
 
@@ -661,7 +684,10 @@ class MDAGlados(CustomMainWindow):
                 GUI_xy_pos_fullInfo: Iterable | None = None,
                 autoSaveLoad = False,
                 parent=None,
-                node = None):
+                node = None,
+                loop_order: list | None = None,
+                repeats: dict | None = None,
+                store_metadata: bool = True):
         """
         Initializes the MDAGlados class with the provided parameters.
         
@@ -735,6 +761,13 @@ class MDAGlados(CustomMainWindow):
         self.xyz_positions = xyz_positions
         self.position_labels = position_labels
         self.order = order
+        # Repeat loops (Core/mda_plan.py). `loop_order` is outermost first and mixes
+        # dimension letters with repeat keys; `order` stays its dimension letters, so
+        # state files and recipes written before repeats existed still load.
+        self.repeats = {str(k): dict(v) for k, v in dict(repeats or {}).items()}
+        self.loop_order = list(loop_order) if loop_order else list(order or '')
+        self.store_metadata = bool(store_metadata)
+        self.plan_problems = []
         self.exposure_ms = exposure_ms
         self.exposure_s_or_ms = exposure_s_or_ms
         self.GUI_show_exposure = GUI_show_exposure
@@ -924,6 +957,15 @@ class MDAGlados(CustomMainWindow):
         self.storageFileNameEntry = QLineEdit()
         if self.storage_file_name is not None:
             self.storageFileNameEntry.setText(self.storage_file_name)
+        # Per-frame metadata (ns timestamps, camera tags) into the dataset and into
+        # metadata files in its folder: Core/acquisition_metadata.py.
+        self.storeMetadataCheckbox = QCheckBox("Store metadata")
+        self.storeMetadataCheckbox.setChecked(bool(self.store_metadata))
+        self.storeMetadataCheckbox.setToolTip(
+            "Save per-frame metadata (nanosecond timestamps, camera tags, axes) and a "
+            "snapshot of all device properties:\ninside the dataset where possible, and "
+            "always as <name>_metadata.json and <name>_frames.csv in the acquisition's folder.")
+        self.storeMetadataCheckbox.stateChanged.connect(lambda: self.scheduleMDAEventsUpdate())
         self.storageFolderEntry.textChanged.connect(lambda: self.scheduleMDAEventsUpdate())
         self.storageFolderEntry.editingFinished.connect(self.flushMDAEventsUpdate)
         self.storageFileNameEntry.textChanged.connect(lambda: self.scheduleMDAEventsUpdate())
@@ -1093,12 +1135,33 @@ class MDAGlados(CustomMainWindow):
         self.z_stepdistance_entry.textChanged.connect(self._updateZStepLabels)
         self._updateZStepLabels()
 
-        # --- Ordering widget ---
-        # Built once; `_refillOrderDropdown` (from updateGUIwidgets) only changes
-        # which permutations it offers. Placed under the dimension checkboxes.
-        self.orderLabel = QLabel("Order:")
-        self.orderDropdown = QComboBox()
-        self.orderDropdown.currentTextChanged.connect(lambda: self.scheduleMDAEventsUpdate())
+        # --- Loop order widget ---
+        # One row per enabled dimension and per repeat loop, outermost at the top.
+        # Built once; `_syncLoopRows` (from updateGUIwidgets) only changes which
+        # dimension rows it shows.
+        self.loopOrderGroupBox = Section("Loop order", "mda.loops")
+        self.loopOrderTable = LoopOrderTable()
+        self.loopOrderTable.set_state(self.loop_order, self.repeats)
+        self.loopOrderEditor = ListEditor(self.loopOrderTable, stretch_columns=(0,),
+                                          min_rows=MDA_LIST_MIN_ROWS)
+        self.loopOrder_moveUpButton = self.loopOrderEditor.add_action('Move Up', self.loopOrderTable.moveUp)
+        self.loopOrder_moveDownButton = self.loopOrderEditor.add_action('Move Down', self.loopOrderTable.moveDown)
+        self.loopOrder_addRepeatButton = self.loopOrderEditor.add_action('Add repeat', self.loopOrderTable.addRepeat)
+        self.loopOrder_removeRepeatButton = self.loopOrderEditor.add_action('Remove repeat', self.loopOrderTable.removeSelectedRepeat)
+        self.loopOrder_addRepeatButton.setToolTip(
+            "Add a repeat above the selected loop: it runs that loop, and everything "
+            "inside it, 'Count' times.")
+        self.planSummaryLabel = QLabel("")
+        self.planSummaryLabel.setWordWrap(True)
+        self.planProblemLabel = QLabel("")
+        self.planProblemLabel.setWordWrap(True)
+        set_role(self.planProblemLabel, ROLE_WARNING)
+        self.planProblemLabel.setVisible(False)
+        loopLayout = self.loopOrderGroupBox.body
+        loopLayout.setRowStretch(loopLayout.add_full_row(self.loopOrderEditor), 1)
+        loopLayout.add_full_row(self.planSummaryLabel)
+        loopLayout.add_full_row(self.planProblemLabel)
+        self.loopOrderTable.changed.connect(lambda: self.scheduleMDAEventsUpdate())
 
         #--------------- Channel widget -----------------------------------------------
         #Adding a list widget to add a list of channels
@@ -1185,7 +1248,6 @@ class MDAGlados(CustomMainWindow):
         self.showOptionsGroupBox.body.add_full_row(FlowRow([
             self.GUI_show_time_chkbox, self.GUI_show_xy_chkbox, self.GUI_show_z_chkbox,
             self.GUI_show_channel_chkbox, self.GUI_show_storage_chkbox]))
-        self.showOptionsGroupBox.body.add_row(self.orderLabel, self.orderDropdown)
 
         # ---------- Acquire button -----------------------------------------------
         # T-F7: built once for the life of the object, so toggling options never
@@ -1217,7 +1279,8 @@ class MDAGlados(CustomMainWindow):
         setupColumn = QWidget()
         setupLayout = QVBoxLayout(setupColumn)
         setupLayout.setContentsMargins(0, 0, 0, 0)
-        for section in (self.showOptionsGroupBox, self.exposureGroupBox, self.timeGroupBox):
+        for section in (self.showOptionsGroupBox, self.exposureGroupBox, self.timeGroupBox,
+                        self.loopOrderGroupBox):
             setupLayout.addWidget(section)
         setupLayout.addStretch(1)
         self.sectionGrid.register("mda.storagebar", storageBar)
@@ -1247,9 +1310,10 @@ class MDAGlados(CustomMainWindow):
         stacked = bucket == TALL
         grid = self.storageGroupBox.body
         for widget in (self.storageFolderLabel, self.storageFolderEntry, self.storageFolderButton,
-                       self.storageFileNameLabel, self.storageFileNameEntry):
+                       self.storageFileNameLabel, self.storageFileNameEntry,
+                       self.storeMetadataCheckbox):
             grid.removeWidget(widget)
-        for col in range(5):
+        for col in range(6):
             grid.setColumnStretch(col, 0)
         grid.addWidget(self.storageFolderLabel, 0, 0)
         grid.addWidget(self.storageFolderEntry, 0, 1)
@@ -1257,10 +1321,12 @@ class MDAGlados(CustomMainWindow):
         if stacked:
             grid.addWidget(self.storageFileNameLabel, 1, 0)
             grid.addWidget(self.storageFileNameEntry, 1, 1, 1, 2)
+            grid.addWidget(self.storeMetadataCheckbox, 2, 0, 1, 3)
             grid.setColumnStretch(1, 1)
         else:
             grid.addWidget(self.storageFileNameLabel, 0, 3)
             grid.addWidget(self.storageFileNameEntry, 0, 4)
+            grid.addWidget(self.storeMetadataCheckbox, 0, 5)
             grid.setColumnStretch(1, 3)
             grid.setColumnStretch(4, 1)
         self._storageBarLayout.setDirection(QBoxLayout.TopToBottom if stacked else QBoxLayout.LeftToRight)
@@ -1323,38 +1389,25 @@ class MDAGlados(CustomMainWindow):
                 devicesOfType.append(device)
         return devicesOfType
     
-    def _refillOrderDropdown(self,GUI_show_channel, GUI_show_time, GUI_show_xy, GUI_show_z):
+    def _syncLoopRows(self, GUI_show_channel, GUI_show_time, GUI_show_xy, GUI_show_z):
         """
-        Offer every ordering ('tpcz', ...) of the enabled dimensions in the order dropdown.
+        Show exactly the enabled dimensions in the loop-order table.
 
-        The dropdown is built once in initGUI and only refilled here. The current
-        choice survives a dimension being switched off or on: its remaining
-        letters keep their relative order and a newly enabled letter goes last.
+        The table is built once in initGUI. The order survives a dimension being
+        switched off or on: the remaining rows (repeats included) keep their order
+        and a newly enabled dimension goes innermost.
         """
-        letters_to_include = ''
+        letters = ''
         if GUI_show_channel:
-            letters_to_include += 'c'
+            letters += 'c'
         if GUI_show_time:
-            letters_to_include += 't'
+            letters += 't'
         if GUI_show_xy:
-            letters_to_include += 'p'
+            letters += 'p'
         if GUI_show_z:
-            letters_to_include += 'z'
-        permutations = [''.join(comb) for comb in itertools.permutations(letters_to_include, len(letters_to_include))]
+            letters += 'z'
+        self.loopOrderTable.set_physical_axes(letters)
 
-        previous = self.orderDropdown.currentText() or self.order or ''
-        kept = ''.join(letter for letter in previous if letter in letters_to_include)
-        wanted = kept + ''.join(letter for letter in letters_to_include if letter not in kept)
-
-        self.orderDropdown.blockSignals(True)
-        try:
-            self.orderDropdown.clear()
-            self.orderDropdown.addItems(permutations)
-            if wanted in permutations:
-                self.orderDropdown.setCurrentText(wanted)
-        finally:
-            self.orderDropdown.blockSignals(False)
-        
     def showOptionChanged(self):
         """
         Updates the GUI widgets based on the checkbox values.
@@ -1428,7 +1481,7 @@ class MDAGlados(CustomMainWindow):
         self.xyGroupBox.set_active(GUI_show_xy)
         self.zGroupBox.set_active(GUI_show_z)
         self.channelGroupBox.set_active(GUI_show_channel)
-        self._refillOrderDropdown(GUI_show_channel, GUI_show_time, GUI_show_xy, GUI_show_z)
+        self._syncLoopRows(GUI_show_channel, GUI_show_time, GUI_show_xy, GUI_show_z)
         if self._acquireButton is not None:
             self._acquireButton.setVisible(bool(GUI_acquire_button))
             self._acquireButton.setEnabled(True)
@@ -1683,6 +1736,17 @@ class MDAGlados(CustomMainWindow):
         
         self.nodeInfo = nodeInfo
 
+        problems = getattr(self, '_planProblems', lambda: [])()
+        if problems:
+            reason = 'the MDA plan cannot be acquired: ' + ' '.join(problems)
+            logging.error('Not starting acquisition node %s: %s', nodeName, reason)
+            flowChart = nodeInfo.flowChart
+            if hasattr(flowChart, '_nodeFailed'):
+                flowChart._nodeFailed(nodeInfo, reason)
+            else:
+                nodeInfo.status = 'error'
+            return
+
         #Never start on top of a running MDA: acqModeChanged would defer the
         #start until the old worker stops, and the *old* acquisition's done
         #signal would then finish this node with the old node's data.
@@ -1764,6 +1828,7 @@ class MDAGlados(CustomMainWindow):
         
         self.shared_data._mdaModeSaveLoc = [Evaled_storage_folder,Evaled_storage_file_name]
         _reset_mda_cancel_state(self.shared_data)
+        self.shared_data._mdaStoreMetadata = bool(getattr(self, 'store_metadata', True))
         #Set whether the napariviewer should (also) try to connect to the mda
         # self.shared_data._mdaModeNapariViewer = self.shared_data.napariViewer
         #Set the mda parameters
@@ -1801,6 +1866,8 @@ class MDAGlados(CustomMainWindow):
         self.flushMDAEventsUpdate()
         self.flushMDAStateSave()
         self.shared_data._mdaMode = False
+        if self._refusePlanWithProblems():
+            return
         
         #Set the exposure time:
         self.core.set_exposure(self.exposure_ms)
@@ -1814,7 +1881,7 @@ class MDAGlados(CustomMainWindow):
             saveLoc = ['','']
         start_mda(self.shared_data, self._mdaEventsForAcquisition(), self.mda_useq,
                   saveLoc, mdaLayerName, done_slot=self.MDA_acq_finished,
-                  active_object=self)
+                  active_object=self, store_metadata=self.store_metadata)
         logging.debug('ended setting mdamode params')
         
         if self.has_GUI:
@@ -1895,7 +1962,10 @@ class MDAGlados(CustomMainWindow):
                 self.time_interval_s_or_ms = 'ms'
                 
         # if self.orderGroupBox.isEnabled():
-        self.order = self.orderDropdown.currentText()
+        self.loop_order = self.loopOrderTable.loop_order()
+        self.repeats = self.loopOrderTable.repeats()
+        self.order = ''.join(token for token in self.loop_order if not is_repeat_key(token))
+        self.store_metadata = self.storeMetadataCheckbox.isChecked()
         
         if self.storageGroupBox.isEnabled():
             self.storage_folder = self.storageFolderEntry.text()
@@ -2001,39 +2071,120 @@ class MDAGlados(CustomMainWindow):
         
         # self.mda = self.shared_data.MILcore.create_mda(num_time_points=self.num_time_points, time_interval_s=self.time_interval_s,z_start=self.z_start,z_end=self.z_end,z_step=self.z_step,channel_group=self.channel_group,channels=self.channels,channel_exposures_ms=self.channel_exposures_ms,xy_positions=self.xy_positions,xyz_positions=self.xyz_positions,position_labels=self.position_labels,order=self.order)
         
+        self._buildPlanFromAttributes()
+        self._showPlanSummary()
+
+        logging.debug('mda_useq: %s', self.mda_useq)
+        if self.fully_started and self.autoSaveLoad:
+            self._scheduleMDAStateSave()
+        logging.debug('ended get_MDA_events_from_GUI')
+
+    def _buildPlanFromAttributes(self):
+        """Build `mda_useq` from this object's plain attributes; no widget is read.
+
+        `mda_useq` becomes a `useq.MDASequence`, or an `MDAPlan` (Core/mda_plan.py)
+        when repeat loops are defined. Called by the GUI rebuild and after a recipe
+        load, which restores the attributes but used to leave `mda_useq` at the plan
+        the node was created with (the plan PyMMCorePlus actually runs).
+        """
         import useq
-        
+
         channel_group = self.channel_group or "Channel"
         channel_data = []
-        for i, channel_name in enumerate(self.channels):
-            if i < len(self.channel_exposures_ms) and self.channel_exposures_ms[i] is not None:
-                channel_data.append({"config": channel_name, "group": channel_group, "exposure": self.channel_exposures_ms[i]})
+        exposures = self.channel_exposures_ms or []
+        for i, channel_name in enumerate(self.channels or []):
+            if i < len(exposures) and exposures[i] is not None:
+                channel_data.append({"config": channel_name, "group": channel_group, "exposure": exposures[i]})
             else:
                 channel_data.append({"config": channel_name, "group": channel_group, "exposure": self.exposure_ms})
-        
+
         if self.xy_positions is None:
             xy_pos = []
         else:
             xy_pos = [tuple(pos) for pos in self.xy_positions]
-        
+
         z_plan = build_absolute_z_plan(self.z_start, self.z_end, self.z_step)
         logging.info('MDA z_plan about to be used: %s', z_plan)
-        self.mda_useq = useq.MDASequence(
-            axis_order = self.order,
+        repeats = dict(getattr(self, 'repeats', None) or {})
+        order = self.order or ''
+        loop_order = [token for token in (getattr(self, 'loop_order', None) or [])
+                      if token in order or token in repeats]
+        loop_order += [letter for letter in order if letter not in loop_order]
+        self.loop_order = loop_order
+        sequence = useq.MDASequence(
+            axis_order = ''.join(t for t in loop_order if not is_repeat_key(t)),
             time_plan = {"interval": self.time_interval_s, "loops": self.num_time_points},
             z_plan = z_plan,
             channels = channel_data,
             stage_positions=xy_pos
         )
+        try:
+            self.mda_useq = build_plan(sequence, loop_order, repeats)
+            problems = []
+        except ValueError as exc:
+            self.mda_useq = sequence
+            problems = [str(exc)]
+        self.plan_problems = problems + self._planProblems()
         #Invalidate the pycromanager event list; the `mda` property converts on first read (T-H2)
         self._mda = None
         self._pendingInitialMDAKwargs = None
-        #TODO: improve MDA call from useq
-        
-        logging.debug('mda_useq: %s', self.mda_useq)
-        if self.fully_started and self.autoSaveLoad:
-            self._scheduleMDAStateSave()
-        logging.debug('ended get_MDA_events_from_GUI')
+        return self.mda_useq
+
+    def _planProblems(self):
+        """Why the current plan cannot run on this backend / save format (repeat loops only)."""
+        try:
+            pycro = self.shared_data.MILcore.MI() != MIL.MicroscopeInstance.MMCORE_PLUS
+        except Exception:  # noqa: BLE001 -- no backend bound yet (tests, early startup)
+            pycro = False
+        save_format = None
+        if not pycro and getattr(self, 'storage_folder', None):
+            save_format = getattr(getattr(getattr(self.shared_data, 'config', None), 'mda_config', None),
+                                  'mmcore_save_format', None)
+        return plan_problems(getattr(self, 'mda_useq', None), pycromanager_backend=pycro,
+                             save_format=save_format)
+
+    def _showPlanSummary(self):
+        """Refresh the loop table's counts and the summary / problem lines under it."""
+        if not hasattr(self, 'loopOrderTable'):
+            return
+        plan = self.mda_useq
+        try:
+            if is_plan(plan):
+                counts = {lvl.key: lvl.count for lvl in plan.levels()}
+                summary = plan.describe()
+            else:
+                sizes = {str(getattr(k, 'value', k)): int(v) for k, v in plan.sizes.items()}
+                counts = {k: sizes[k] for k in self.order if k in sizes}
+                total = 1
+                for value in counts.values():
+                    total *= value
+                chain = ' > '.join(f'{k}\u00d7{counts[k]}' for k in self.order if k in counts)
+                frames = f"{total:,}".replace(',', '\u202f')
+                summary = f"{chain} = {frames} frame{'s' if total != 1 else ''}" if chain else '1 frame'
+        except Exception as exc:  # noqa: BLE001 -- a summary line must never break the panel
+            logging.debug('Could not summarise the MDA plan: %s', exc)
+            counts, summary = {}, ''
+        self.loopOrderTable.set_counts(counts)
+        self.planSummaryLabel.setText(summary)
+        self.planProblemLabel.setText('\n'.join(self.plan_problems))
+        self.planProblemLabel.setVisible(bool(self.plan_problems))
+
+    def _refusePlanWithProblems(self):
+        """True (after telling the user) when the current plan cannot be acquired."""
+        # Re-checked here: the backend or save format may have changed since the rebuild.
+        current = self._planProblems()
+        problems = [p for p in self.plan_problems if p not in current] + current \
+            if not is_plan(self.mda_useq) else current
+        if not problems:
+            return False
+        message = 'This MDA cannot be acquired: ' + ' '.join(problems)
+        logging.error(message)
+        try:
+            from napari.utils.notifications import show_warning
+            show_warning(message)
+        except Exception:  # noqa: BLE001 -- no napari (tests, headless)
+            pass
+        return True
 
     def scheduleMDAEventsUpdate(self):
         """Debounced entry point for every GUI-edit signal (T-H1).
@@ -2221,6 +2372,9 @@ class MDAGlados(CustomMainWindow):
             utils.updateNodzVariablesTime(self.nodeInfo)
             self.nodeInfo.variablesNodz['data']['data'] = self.data
             self.nodeInfo.variablesNodz['order']['data'] = self.order
+            if 'n_frames_total' in self.nodeInfo.variablesNodz:
+                self.nodeInfo.variablesNodz['loop_order']['data'] = list(getattr(self, 'loop_order', []) or [])
+                self.nodeInfo.variablesNodz['n_frames_total']['data'] = plan_event_count(getattr(self, 'mda_useq', None))
             self.nodeInfo.variablesNodz['exposure_ms']['data'] = self.exposure_ms
             self.nodeInfo.variablesNodz['n_timepoints']['data'] = self.num_time_points
             self.nodeInfo.variablesNodz['time_interval_ms']['data'] = self.time_interval_s*1000 #type: ignore

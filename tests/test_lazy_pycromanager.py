@@ -147,7 +147,8 @@ def test_constructor_defers_and_rebuild_discards_the_initial_plan(mda_cls):
     init_src = inspect.getsource(mda_cls.__init__)
     assert 'multi_d_acquisition_events(' not in init_src
     assert '_pendingInitialMDAKwargs = copy.deepcopy(' in init_src
-    rebuild_src = inspect.getsource(mda_cls.get_MDA_events_from_GUI)
+    assert 'self._buildPlanFromAttributes()' in inspect.getsource(mda_cls.get_MDA_events_from_GUI)
+    rebuild_src = inspect.getsource(mda_cls._buildPlanFromAttributes)
     assert 'self._pendingInitialMDAKwargs = None' in rebuild_src
 
 
