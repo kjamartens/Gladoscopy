@@ -24,7 +24,7 @@ out['enabled'] = nhf.use_cached_unit_registry()
 reg = pint.get_application_registry()
 out['still_lazy'] = type(reg.get()) is pint.LazyRegistry
 out['pixel'] = str(reg('um').units)
-out['cache_written'] = any(cache.glob('*.pickle'))
+out['cache_written'] = any(nhf.pint_cache_folder().glob('*.pickle'))
 out['again_once_built'] = nhf.use_cached_unit_registry()
 blocked = cache / 'a_file'
 blocked.write_text('')
@@ -44,6 +44,35 @@ def test_scale_bar_unit_registry_uses_a_disk_cache(tmp_path):
     assert out == {'enabled': True, 'still_lazy': True, 'pixel': 'micrometer',
                    'cache_written': True, 'again_once_built': False,
                    'unwritable': False, 'unwritable_left_default': True}
+
+
+_PINT_POISON_PROBE = r"""
+import pathlib, shutil, sys
+import platformdirs, pint
+from glados_pycromanager.GUI import napariHelperFunctions as nhf
+root = pathlib.Path(sys.argv[1])
+shared = root / 'shared_cache'
+# Another install of the same pint version (a second checkout or venv) fills the
+# per-user cache, then disappears: its entries point at files that no longer exist.
+other = root / 'other_install'
+other.mkdir(parents=True)
+for f in pathlib.Path(pint.__file__).parent.glob('*.txt'):
+    shutil.copy(f, other / f.name)
+pint.UnitRegistry(filename=str(other / 'default_en.txt'), cache_folder=shared)
+shutil.rmtree(other)
+platformdirs.user_cache_path = lambda **kw: shared
+assert nhf.use_cached_unit_registry()
+print(pint.get_application_registry().Quantity('1 pixel').units)
+"""
+
+
+def test_unit_registry_cache_ignores_a_cache_left_by_another_install(tmp_path):
+    # 2026-12-02: a pint cache written by a moved checkout made the scale bar raise
+    # FileNotFoundError on '...\\default_en.txt\\constants_en.txt' at startup.
+    result = subprocess.run([sys.executable, '-c', _PINT_POISON_PROBE, str(tmp_path)],
+                            capture_output=True, text=True, timeout=120, check=False)
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert result.stdout.strip().splitlines()[-1] == 'pixel'
 
 
 def test_show_scale_bar_enables_the_cache_first():

@@ -2049,6 +2049,11 @@ this file (T-B3, L2.4, …) refer to those plans. Look there for "why was it don
     by `showScaleBar`) installs a lazy registry that uses pint's disk cache (0.05 s once
     written; the first launch ever pays ~1.2 s to write it). It changes nothing once the
     registry is built, since swapping it then would split quantities across registries.
+    The cache is in a **per-pint-install subfolder** (`pint_cache_folder()`,
+    `glados-<hash of pint's dir>`): pint names entries by file *content* but stores the
+    absolute path parsed and resolves `@import` against it, so a cache written by another
+    checkout/venv that was later moved made startup die with `FileNotFoundError` on
+    `...\default_en.txt\constants_en.txt` (2026-12-02).
   - **napari saves its whole settings file each time a dock's area is recorded**
     (`_update_default_dock_area`): 8 saves, ~0.5 s. `_suspend_napari_settings_saves()`
     runs just before `napari.Viewer()` and `_sizeControlsDock` resumes it, which does
