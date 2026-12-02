@@ -228,12 +228,12 @@ def test_unchecked_option_disables_but_keeps_its_section(panel):
 
 
 def test_order_choice_survives_a_dimension_toggle(panel):
-    panel.orderDropdown.setCurrentText("ztpc")
+    table = panel.loopOrderTable
+    table.set_state(list("ztpc"), {})
     panel.GUI_show_z_chkbox.setChecked(False)
-    assert panel.orderDropdown.currentText() == "tpc"
+    assert table.loop_order() == list("tpc")
     panel.GUI_show_z_chkbox.setChecked(True)
-    assert panel.orderDropdown.currentText() == "tpcz"
-    assert panel.orderDropdown.count() == 24
+    assert table.loop_order() == list("tpcz"), "a newly enabled dimension goes innermost"
 
 
 def test_sections_follow_the_dock_shape(panel):

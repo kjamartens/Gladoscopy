@@ -14,6 +14,10 @@ classdef Client < handle
     %   g.runMda(seq, 'C:/data', 'matlab_test');
     %   ev = g.waitFor('mda.finished', 300);
     %
+    %   % Hardware-triggered MDA: send no trigger before the camera is armed.
+    %   g.runMda(seq, 'C:/data', 'triggered');
+    %   armed = g.waitFor('mda.armed', 60);    % armed.data.n_images_expected pulses to send
+    %
     %   g.on('recipe.node', @(e) disp(e.data));   % callbacks from a timer
     %   g.stopListening();
     %
@@ -266,19 +270,60 @@ classdef Client < handle
             if nargin >= 3, params.timeout = timeout; end
             [img, frame] = obj.getImage('/images/latest', params);
         end
-        function r = runMda(obj, sequence, saveFolder, saveName, layerName)
+        function r = runMda(obj, sequence, saveFolder, saveName, layerName, varargin)
             %RUNMDA  Start an MDA from a useq-schema struct. Wait with waitFor('mda.finished').
+            %   Name-value options after layerName:
+            %     'repeats'        struct of repeat loops, e.g. struct('r1', 10) or
+            %                      struct('r1', struct('count', 10, 'interval_s', 5))
+            %     'loop_order'     cell array, outermost loop first: {'r2','p','r1','z','t'}
+            %     'store_metadata' logical (default true): write <name>_metadata.json and
+            %                      <name>_frames.csv next to a saved acquisition
+            %   Example: g.runMda(seq, 'C:\data', 'run', 'MDA', 'repeats', struct('r1', 3), ...
+            %                     'loop_order', {{'r1','z','t'}});
+            %   For hardware triggers, first wait for waitFor('mda.armed'): the event's data
+            %   holds id, layer_name, save_path_expected and n_images_expected, and is
+            %   published once the camera is ready for triggers (earlier ones are lost).
             body = struct('sequence', sequence);
             if nargin >= 3 && ~isempty(saveFolder)
                 if nargin < 4, saveName = 'matlab'; end
                 body.save = struct('folder', saveFolder, 'name', saveName);
             end
-            if nargin >= 5, body.layer_name = layerName; end
+            if nargin >= 5 && ~isempty(layerName), body.layer_name = layerName; end
+            for k = 1:2:numel(varargin)
+                value = varargin{k + 1};
+                switch lower(varargin{k})
+                    case 'repeats'
+                        keys = fieldnames(value);
+                        for i = 1:numel(keys)
+                            if ~isstruct(value.(keys{i}))
+                                value.(keys{i}) = struct('count', value.(keys{i}));
+                            end
+                        end
+                        body.repeats = value;
+                    case 'loop_order'
+                        if ischar(value), value = {value}; end
+                        if numel(value) == 1, value = {value}; end  % keep a JSON array
+                        body.loop_order = value;
+                    case 'store_metadata'
+                        body.store_metadata = logical(value);
+                    otherwise
+                        error('glados:runMda', 'Unknown option "%s".', varargin{k});
+                end
+            end
             r = obj.request('POST', '/mda', body);
         end
         function r = mdaState(obj), r = obj.request('GET', '/mda'); end
         function r = cancelMda(obj), r = obj.request('DELETE', '/mda'); end
         function r = lastAcquisition(obj), r = obj.request('GET', '/mda/last'); end
+        function r = lastAcquisitionMetadata(obj, frames)
+            %LASTACQUISITIONMETADATA  Metadata stored with the last saved MDA.
+            %   r.summary holds the plan and every device property; with FRAMES true,
+            %   r.columns and r.rows hold one row per frame (axes, ns timestamps).
+            %   The same table is the <name>_frames.csv file: readtable(r.frames_path).
+            if nargin < 2, frames = false; end
+            if frames, path = '/mda/last/metadata?frames=true'; else, path = '/mda/last/metadata'; end
+            r = obj.request('GET', path);
+        end
         function img = lastAcquisitionFrame(obj, varargin)
             %LASTACQUISITIONFRAME  e.g. lastAcquisitionFrame('time', 2, 'z', 1)
             params = struct(varargin{:});

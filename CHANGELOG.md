@@ -12,12 +12,29 @@ Changes since May 2026. Design notes and per-step decisions from this period are
 
 ### Added
 
+- **Repeat loops in Multi-D acquisition**: the order dropdown is now a **Loop order** table in
+  which you can add any number of counted repeats and place them anywhere among the dimensions,
+  for example "the z-stack 10 times at each position, the tour of positions 3 times". Each repeat
+  is an axis of the data (a napari slider, an NDTiff axis) and can have an interval. Works on all
+  three backends; see *User guide → Multi-D acquisition → Loop order and repeats* for the two
+  limits on intervals. On the External API: `repeats` and `loop_order` on `POST /mda`.
+
+- **Store metadata** option for saved acquisitions (on by default): `<name>_metadata.json` (plan,
+  hardware state, Glados version and commit, every device property) and `<name>_frames.csv` (one
+  row per frame with its axes and nanosecond timestamps) in the acquisition's folder, plus the timestamps in each NDTiff frame's own
+  metadata. On the External API: `store_metadata` on `POST /mda`, and `GET /mda/last/metadata`.
+
 - **External control API**: drive a running Glados from Python, MATLAB or a web page.
   HTTP + WebSocket on `127.0.0.1:8765` (`--api`, or Advanced settings → *External API: enable*):
   hardware, live mode, MDAs (useq-schema), image data, autonomous recipes, real-time analysis,
   napari layers and signals in; pushed events and frames out. Ships a Python client, a MATLAB
   client (`clients/matlab`), a JS client and a web test console at `/` that covers every
   endpoint. See *Developer guide → External API*.
+
+- **`mda.armed` event** on the External API stream, published once per MDA when the camera is ready
+  for hardware triggers (payload `{id, layer_name, save_path_expected, n_images_expected}`), on all
+  backends. On PyMMCorePlus the named MDA layer is now also created before the acquisition starts, as
+  on PycroManager. See *Developer guide → External API → Hardware-triggered MDAs*.
 
 - **One-click Windows install and launch**: `install_windows.bat` sets up a `.venv` with
   [uv](https://docs.astral.sh/uv/) (Python 3.13 included, no conda), Start Menu shortcuts
@@ -74,6 +91,8 @@ Changes since May 2026. Design notes and per-step decisions from this period are
 
 ### Fixed
 
+- A recipe's acquisition node on the PyMMCorePlus backend now runs the plan saved in the recipe.
+  After loading a recipe it used to run the plan the node was created with.
 - The MDA time/z sliders now match the acquisition when consecutive MDAs differ in size
   (e.g. 4000 then 10400 frames used to stay at 4000). The same napari fix applies to album
   mode and any other layer whose data changes size.

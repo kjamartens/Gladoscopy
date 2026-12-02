@@ -198,7 +198,8 @@
             <fieldset><legend><label class="check"><input type="checkbox" id="mdaP"> Positions</label></legend>
               <textarea id="mdaPList" rows="3" placeholder="x, y[, z] per line (µm)"></textarea>
               <button id="mdaPAdd">+ current XY</button></fieldset>
-            <label>axis order <input id="mdaOrder" class="txt" value="tpcz"></label>
+            <label>loop order <input id="mdaOrder" class="txt" value="tpcz" title="Outermost first. Plain: tpcz. With repeats: r2 p r1 z t"></label>
+            <label>repeats <input id="mdaRepeats" class="txt" placeholder="r1=10, r2=3:5 (count[:interval s])" title="Counted repeat loops; place them in the loop order, e.g. r2 p r1 z t"></label>
           </div>
           <textarea id="mdaJson" class="code hidden" rows="14" spellcheck="false"></textarea>
           <div class="row wrap">
@@ -206,6 +207,7 @@
             <label>name <input id="mdaName" class="txt" value="api_test"></label>
             <label>layer <input id="mdaLayer" class="txt" value="MDA"></label>
             <label>exposure (ms) <input id="mdaExp" type="number" class="num" step="any" placeholder="current"></label>
+            <label class="check"><input type="checkbox" id="mdaStoreMeta" checked> store metadata</label>
           </div>
           <div class="row wrap">
             <button id="mdaStart" class="primary">Start MDA</button>
@@ -216,7 +218,8 @@
           <pre class="out" id="mdaOut"></pre>
         </div>
         <div class="card">
-          <div class="card-head"><h2>Last acquisition</h2><button id="mdaLast">Refresh</button></div>
+          <div class="card-head"><h2>Last acquisition</h2><button id="mdaLast">Refresh</button>
+            <button id="mdaLastMeta" title="GET /mda/last/metadata: the stored summary and the first frame rows">Metadata</button></div>
           <pre class="out" id="mdaLastOut"></pre>
           <div id="mdaSliders" class="sliders"></div>
           <canvas id="mdaCanvas" class="thumb big" width="384" height="384"></canvas>

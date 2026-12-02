@@ -11,7 +11,7 @@ export const CURATED = [
   "PUT /config-groups/{group}", "GET /devices", "GET /devices/{device}/properties",
   "GET /devices/{device}/properties/{prop}", "PUT /devices/{device}/properties/{prop}",
   "GET /roi", "PUT /roi", "DELETE /roi", "GET /pixel-size",
-  "GET /live", "PUT /live", "POST /mda", "GET /mda", "DELETE /mda", "GET /mda/last", "GET /mda/last/frame",
+  "GET /live", "PUT /live", "POST /mda", "GET /mda", "DELETE /mda", "GET /mda/last", "GET /mda/last/frame", "GET /mda/last/metadata",
   "GET /images/latest", "GET /images/latest/metadata", "GET /images/snap", "WS /stream/frames",
   "GET /recipes/examples", "POST /recipes/load", "POST /recipes/run", "POST /recipes/stop",
   "GET /recipes/state", "GET /recipes/variables", "GET /recipes/variables/{name}",
@@ -448,9 +448,27 @@ $("propFilter").addEventListener("input", () => act("propOut", loadProperties));
 
 // ------------------------------------------------------------------ MDA
 
+// "r2 p r1 z t" or "tpcz" -> ["r2","p","r1","z","t"] / ["t","p","c","z"]
+function mdaLoopOrder() {
+  const out = [];
+  for (const part of ($("mdaOrder").value || "tpcz").split(/[\s,>]+/).filter(Boolean)) {
+    if (/^r\d+$/.test(part)) out.push(part); else out.push(...part);
+  }
+  return out;
+}
+// "r1=10, r2=3:5" -> {r1: {count: 10}, r2: {count: 3, interval_s: 5}}
+function mdaRepeats() {
+  const out = {};
+  for (const part of $("mdaRepeats").value.split(",").map((s) => s.trim()).filter(Boolean)) {
+    const m = part.match(/^(r\d+)\s*=\s*(\d+)(?:\s*:\s*([\d.]+))?$/);
+    if (!m) throw new Error(`repeats: cannot read "${part}" (use r1=10 or r1=10:5)`);
+    out[m[1]] = { count: Number(m[2]), interval_s: m[3] ? Number(m[3]) : 0 };
+  }
+  return out;
+}
 function mdaSequence() {
   if ($("mdaRawToggle").checked) return JSON.parse($("mdaJson").value);
-  const seq = { axis_order: $("mdaOrder").value || "tpcz" };
+  const seq = { axis_order: mdaLoopOrder().filter((t) => !/^r\d+$/.test(t)).join("") || "tpcz" };
   if ($("mdaT").checked) seq.time_plan = { interval: num("mdaTInt") ?? 0, loops: num("mdaTLoops") ?? 1 };
   if ($("mdaZ").checked) seq.z_plan = { range: num("mdaZRange") ?? 0, step: num("mdaZStep") ?? 1 };
   if ($("mdaC").checked) {
@@ -480,6 +498,9 @@ let mdaTotal = null, mdaFrames = 0;
 on("mdaStart", () => act("mdaOut", async () => {
   const body = { sequence: mdaSequence(), layer_name: $("mdaLayer").value || null, exposure_ms: num("mdaExp") };
   if ($("mdaFolder").value) body.save = { folder: $("mdaFolder").value, name: $("mdaName").value || "api_test" };
+  body.store_metadata = $("mdaStoreMeta").checked;
+  const repeats = mdaRepeats();
+  if (Object.keys(repeats).length) { body.repeats = repeats; body.loop_order = mdaLoopOrder(); }
   const r = await g.post("/mda", body);
   mdaTotal = r.events; mdaFrames = 0; $("mdaBar").style.width = "0%";
   return r;
@@ -532,6 +553,12 @@ async function showLastFrame(kind, sliders) {
   } catch (e) { show("mdaFrameOut", e.message, true); }
 }
 on("mdaLast", () => act("mdaLastOut", loadLast));
+on("mdaLastMeta", () => act("mdaLastOut", async () => {
+  const r = await g.get("/mda/last/metadata", { frames: true });
+  const { device_properties, ...summary } = r.summary;
+  return { ...summary, device_properties: `${Object.keys(device_properties || {}).length} devices (in the file)`,
+           columns: r.columns, first_rows: (r.rows || []).slice(0, 5) };
+}));
 
 // -------------------------------------------------------------- recipes
 

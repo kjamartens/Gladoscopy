@@ -18,6 +18,13 @@ any project, or ``from glados_pycromanager.api.client import GladosClient``.
                "z_plan": {"range": 4, "step": 1}, "axis_order": "tpcz"},
               save_folder="C:/data", save_name="api_test")
     event = g.wait_for("mda.finished", timeout=300)
+    # Repeat loops: 3 volumes of (5 z x 13 frames), every loop outermost first.
+    g.run_mda({"time_plan": {"interval": 0, "loops": 13}, "z_plan": {"range": 4, "step": 1}},
+              repeats={"r1": 3}, loop_order=["r1", "z", "t"], save_folder="C:/data")
+    g.wait_for("mda.finished", timeout=300)
+    meta = g.last_acquisition_metadata(frames=True)   # summary + one row per frame
+    # Hardware-triggered MDA: send no trigger before the camera is armed.
+    g.run_mda(seq); armed = g.wait_for("mda.armed", timeout=60)   # armed["data"]["n_images_expected"]
 
     g.on("recipe.node", lambda e: print(e["data"]))      # callbacks on a background thread
     g.load_recipe(g.recipe_examples()[0]["path"])
@@ -242,12 +249,30 @@ class GladosClient:
 
     def run_mda(self, sequence: Any, save_folder: str = "", save_name: str = "",
                 layer_name: str | None = "MDA", exposure_ms: float | None = None,
-                focus_device: str | None = None, stop_live: bool = True) -> dict:
-        """Start an MDA from a useq-schema sequence (dict, or a `useq.MDASequence`)."""
+                focus_device: str | None = None, stop_live: bool = True,
+                repeats: dict | None = None, loop_order: list | None = None,
+                store_metadata: bool = True) -> dict:
+        """Start an MDA from a useq-schema sequence (dict, or a `useq.MDASequence`).
+
+        `repeats` adds counted repeat loops: ``{"r1": 10}`` or
+        ``{"r1": {"count": 10, "interval_s": 5}}``. `loop_order` lists every loop,
+        outermost first, mixing the sequence's axis letters with the repeat keys:
+        ``["r2", "p", "r1", "z", "t"]`` runs the z/t block r1 times per position and the
+        position tour r2 times. Each repeat key becomes an axis of the data.
+        `store_metadata` (saved runs) writes ``<name>_metadata.json`` and
+        ``<name>_frames.csv`` into the dataset folder; read them with
+        `last_acquisition_metadata`.
+        """
         if hasattr(sequence, "model_dump"):
             sequence = sequence.model_dump(mode="json", exclude_unset=True)
         body = {"sequence": sequence, "layer_name": layer_name, "exposure_ms": exposure_ms,
-                "focus_device": focus_device, "stop_live": stop_live}
+                "focus_device": focus_device, "stop_live": stop_live,
+                "store_metadata": bool(store_metadata)}
+        if repeats:
+            body["repeats"] = {key: (dict(value) if isinstance(value, dict) else {"count": int(value)})
+                               for key, value in repeats.items()}
+        if loop_order:
+            body["loop_order"] = list(loop_order)
         if save_folder:
             body["save"] = {"folder": save_folder, "name": save_name}
         return self.post("/mda", body)
@@ -261,8 +286,14 @@ class GladosClient:
     def last_acquisition(self) -> dict:
         return self.get("/mda/last")
 
+    def last_acquisition_metadata(self, frames: bool = False) -> dict:
+        """Metadata stored with the last saved MDA: ``summary`` (plan, hardware state, all
+        device properties) and, with `frames`, ``columns`` + ``rows`` (one per frame)."""
+        return self.get("/mda/last/metadata", frames=bool(frames))
+
     def last_acquisition_frame(self, index=None, **axes) -> np.ndarray:
-        """A frame of the last MDA: by axes (time=, z=, channel=, position=) or index=[...]."""
+        """A frame of the last MDA: by axes (time=, z=, channel=, position=, and any
+        repeat axis such as r1=) or index=[...]."""
         params = dict(axes)
         if index is not None:
             params["index"] = ",".join(str(int(i)) for i in index)

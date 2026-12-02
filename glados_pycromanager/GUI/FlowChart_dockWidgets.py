@@ -837,6 +837,9 @@ class nodz_openMDADialog(QDialog):
                     GUI_show_z=currentNode.mdaData.GUI_show_z,
                     GUI_acquire_button=False,
                     order = currentNode.mdaData.order,
+                    loop_order = getattr(currentNode.mdaData, 'loop_order', None),
+                    repeats = getattr(currentNode.mdaData, 'repeats', None),
+                    store_metadata = getattr(currentNode.mdaData, 'store_metadata', True),
                     num_time_points=currentNode.mdaData.num_time_points,
                     time_interval_s=currentNode.mdaData.time_interval_s,
                     z_start=currentNode.mdaData.z_start,
@@ -1991,6 +1994,14 @@ class GladosNodzFlowChart_dockWidget(FlowchartExecutorMixin, NodzMain.Nodz):
             newNode.variablesNodz['order']['type'] = [str]
             newNode.variablesNodz['order']['data'] = None
             newNode.variablesNodz['order']['importance'] = 'Informative'
+            newNode.variablesNodz['loop_order'] = {}
+            newNode.variablesNodz['loop_order']['type'] = [list]
+            newNode.variablesNodz['loop_order']['data'] = None
+            newNode.variablesNodz['loop_order']['importance'] = 'Informative'
+            newNode.variablesNodz['n_frames_total'] = {}
+            newNode.variablesNodz['n_frames_total']['type'] = [int]
+            newNode.variablesNodz['n_frames_total']['data'] = None
+            newNode.variablesNodz['n_frames_total']['importance'] = 'Informative'
             newNode.variablesNodz['exposure_ms'] = {}
             newNode.variablesNodz['exposure_ms']['type'] = [float]
             newNode.variablesNodz['exposure_ms']['data'] = None

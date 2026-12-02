@@ -125,6 +125,82 @@ def _build_z_settle_skipping_mda_engine_class():
     return ZSettleSkippingMDAEngine
 
 
+def _build_armed_publishing_mda_engine_class(base):
+    """Subclass `base` (an `MDAEngine`) so it publishes ``mda.armed`` (api/mda_armed.py).
+
+    A client that sends hardware triggers must know when the camera is ready for
+    them. For a sequenced event that is right after ``startSequenceAcquisition``
+    returned, which pymmcore-plus reports through `post_sequence_started`. A plan
+    with no sequenced event snaps one image per event, so the camera is as armed
+    as it gets just before the first ``snapImage``: `exec_single_event`. Either
+    way it is published once per run (`setup_sequence` re-arms the once-flag).
+    `shared_data` is read off the engine so a re-registered engine need not be
+    rebuilt; with None (or the API off) the hooks do nothing.
+    """
+    class ArmedPublishingMDAEngine(base):
+        glados_shared_data = None
+        _glados_armed_published = False
+
+        def setup_sequence(self, sequence):
+            self._glados_armed_published = False
+            return super().setup_sequence(sequence)
+
+        def _glados_publish_armed(self):
+            if self._glados_armed_published:
+                return
+            self._glados_armed_published = True
+            sd = self.glados_shared_data
+            # Live mode's legacy 'mda' method runs a 999-frame MDA on this engine too.
+            if sd is None or not getattr(sd, 'mdaMode', False):
+                return
+            from glados_pycromanager.api.mda_armed import publish_mda_armed
+            publish_mda_armed(sd)
+
+        def post_sequence_started(self, event):
+            super().post_sequence_started(event)
+            self._glados_publish_armed()
+
+        def exec_single_event(self, event):
+            self._glados_publish_armed()
+            yield from super().exec_single_event(event)
+
+        def event_iterator(self, events):
+            if not self.use_hardware_sequencing:
+                yield from events
+                return
+            yield from iter_events_split_at_start_times(self.mmcore, events)
+
+    return ArmedPublishingMDAEngine
+
+
+def iter_events_split_at_start_times(core, events):
+    """pymmcore-plus' `iter_sequenced_events`, never merging across a start time.
+
+    Its `EventCombiner` refuses to fuse two events into one hardware-triggered burst
+    only when their ``t`` index *and* their ``min_start_time`` differ. The passes of a
+    timed repeat loop (`Core/mda_plan.py`) differ in ``min_start_time`` alone, so they
+    would become one burst and the interval between them would be lost. Flushing the
+    combiner whenever the start time changes keeps each pass its own event; for a plain
+    timed Time axis that is what the combiner already did. Stays lazy.
+    """
+    from pymmcore_plus.core._sequencing import EventCombiner
+    combiner = EventCombiner(core)
+    last_start = None
+    for event in events:
+        start = event.min_start_time or 0.0
+        if last_start is not None and start != last_start:
+            flushed = combiner.flush()
+            if flushed is not None:
+                yield flushed
+        last_start = start
+        flushed = combiner.feed_event(event)
+        if flushed is not None:
+            yield flushed
+    leftover = combiner.flush()
+    if leftover is not None:
+        yield leftover
+
+
 #Buffer the Python backend's start_headless allocates before _allocate_circular_buffer
 #sets the configured size: small, so it costs ~nothing.
 HEADLESS_PLACEHOLDER_BUFFER_MB = 64
@@ -173,14 +249,17 @@ def register_resilient_mmcore_mda_engine(core, shared_data=None):
     if shared_data is not None:
         wait_for_z_settle = str(
             shared_data.config.mda_config.mmcore_wait_for_z_settle) == 'True'
-    engine_cls = MDAEngine if wait_for_z_settle else _build_z_settle_skipping_mda_engine_class()
-    core.register_mda_engine(engine_cls(
+    base_cls = MDAEngine if wait_for_z_settle else _build_z_settle_skipping_mda_engine_class()
+    engine_cls = _build_armed_publishing_mda_engine_class(base_cls)
+    engine = engine_cls(
         core,
         timeout_action='warn',
         timeout_base=MMCORE_MDA_TIMEOUT_BASE_S,
         timeout_multiplier=MMCORE_MDA_TIMEOUT_MULTIPLIER,
         timeout_first_frame=MMCORE_MDA_TIMEOUT_FIRST_FRAME_S,
-    ))
+    )
+    engine.glados_shared_data = shared_data
+    core.register_mda_engine(engine)
 
 
 def register_resilient_pycromanager_python_engine(shared_data):
