@@ -19,6 +19,11 @@ Changes since May 2026. Design notes and per-step decisions from this period are
   client (`clients/matlab`), a JS client and a web test console at `/` that covers every
   endpoint. See *Developer guide → External API*.
 
+- **`mda.armed` event** on the External API stream, published once per MDA when the camera is ready
+  for hardware triggers (payload `{id, layer_name, save_path_expected, n_images_expected}`), on all
+  backends. On PyMMCorePlus the named MDA layer is now also created before the acquisition starts, as
+  on PycroManager. See *Developer guide → External API → Hardware-triggered MDAs*.
+
 - **One-click Windows install and launch**: `install_windows.bat` sets up a `.venv` with
   [uv](https://docs.astral.sh/uv/) (Python 3.13 included, no conda), Start Menu shortcuts
   ("Glados", "last setup", "debug console"), a console-less `gladosw` launcher, a startup splash, a

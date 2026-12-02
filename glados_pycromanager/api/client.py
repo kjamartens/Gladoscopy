@@ -18,6 +18,8 @@ any project, or ``from glados_pycromanager.api.client import GladosClient``.
                "z_plan": {"range": 4, "step": 1}, "axis_order": "tpcz"},
               save_folder="C:/data", save_name="api_test")
     event = g.wait_for("mda.finished", timeout=300)
+    # Hardware-triggered MDA: send no trigger before the camera is armed.
+    g.run_mda(seq); armed = g.wait_for("mda.armed", timeout=60)   # armed["data"]["n_images_expected"]
 
     g.on("recipe.node", lambda e: print(e["data"]))      # callbacks on a background thread
     g.load_recipe(g.recipe_examples()[0]["path"])

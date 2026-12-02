@@ -769,7 +769,7 @@ def _layer_matches_plan(layer, n_entries_in_dims, frame_shape, dtype, store=None
 
 
 def _build_mda_layer(shared_data, viewer, layer_name, colormap, frame_shape, dtype,
-                     seed_image=None, seed_slice=None):
+                     seed_image=None, seed_slice=None, wait_for_writer=True):
     """Create, or re-point, the multiDstack layer for the current plan.
 
     Called on the GUI thread, by `_precreate_mda_layer` when Acquire is
@@ -787,7 +787,10 @@ def _build_mda_layer(shared_data, viewer, layer_name, colormap, frame_shape, dty
     store: add_image() reads the current slice at once on napari's slicer
     thread, and zarr's LocalStore truncates a chunk file before writing it, so
     a write racing that read can hand napari a 0-byte chunk. Returns True if the
-    seed was written.
+    seed was written. `wait_for_writer=False` is for a build that happens *before*
+    the acquisition starts (MMCORE_PLUS, `_precreate_mda_layer(wait=True)`): no
+    writer can be running yet, and waiting for its first write would block the GUI
+    thread for the whole timeout of an externally triggered MDA.
     """
     dimensionOrder, n_entries_in_dims, _unique = _get_cached_dimensions(shared_data)
     frame_shape = tuple(int(v) for v in frame_shape)
@@ -806,7 +809,7 @@ def _build_mda_layer(shared_data, viewer, layer_name, colormap, frame_shape, dty
     if seed_image is not None and seed_slice is not None:
         shared_data.mdaZarrData[layer_name][tuple(seed_slice) + (slice(None), slice(None))] = seed_image
         seeded = True
-    elif reused_store:
+    elif reused_store and wait_for_writer:
         # Pre-created by _preinit_mda_zarr (MMCORE_PLUS): its ZarrFrameWriter
         # may be writing slice (0, ...) right now. Wait for its first write to
         # land before napari reads the store (see the docstring).
@@ -887,7 +890,12 @@ def _prepare_mda_layer_for_frame(shared_data, viewer, layer_name, colormap, imag
         metadata[ZARR_WRITTEN_SLICE_KEY] = seed_slice
 
 
-def _precreate_mda_layer(shared_data, layer_name, colormap='gray'):
+#: How long the MMCORE_PLUS worker waits for the GUI thread to build the MDA layer
+#: before it starts the acquisition anyway (the first frame then builds it).
+MDA_LAYER_PRECREATE_TIMEOUT_S = 10.0
+
+
+def _precreate_mda_layer(shared_data, layer_name, colormap='gray', *, wait=False):
     """Build the MDA layer as soon as Acquire is clicked, not on the first frame.
 
     The acquisition is not held up: it starts on its own worker as before, and
@@ -897,14 +905,22 @@ def _precreate_mda_layer(shared_data, layer_name, colormap='gray'):
     the GUI thread. Whatever is first -- this build or the first frame --
     builds the layer; the other finds it matching and does nothing.
 
-    Skipped on MMCORE_PLUS: there the frame-ring writer may already be writing
-    the pre-created store, and napari reading a chunk mid-write fails.
+    Skipped on MMCORE_PLUS unless `wait` is true: there the frame-ring writer
+    may already be writing the pre-created store, and napari reading a chunk
+    mid-write fails. `wait=True` is the MMCORE_PLUS worker's call, made from the
+    acquisition worker after `_preinit_mda_zarr` and *before* `run_mda()`: it
+    reads the camera inline and blocks until the GUI thread has built the layer
+    (bounded, best-effort), so no frame can be in flight yet and the layer exists
+    when the engine arms the camera -- the PyMMCorePlus equivalent of what the
+    pycromanager backends get at Acquire. Without it the layer only appeared with
+    the first frame, which an externally triggered MDA waits for the layer to send.
+    Returns the thread (or None) for `wait=False`.
     """
     try:
         if shared_data.config.mda_config.vis_method != 'multiDstack' or layer_name == 'Live':
             return None
         mil = shared_data.MILcore
-        if mil.MI() == MIL.MicroscopeInstance.MMCORE_PLUS:
+        if mil.MI() == MIL.MicroscopeInstance.MMCORE_PLUS and not wait:
             return None
     except Exception:
         logging.debug('MDA layer pre-creation skipped', exc_info=True)
@@ -933,14 +949,25 @@ def _precreate_mda_layer(shared_data, layer_name, colormap='gray'):
                 if _layer_matches_plan(layer, n_entries, (h, w), dtype,
                                        store=_current_store(shared_data, layer_name)):
                     return
-            _build_mda_layer(shared_data, viewer, layer_name, colormap, (h, w), dtype)
+            _build_mda_layer(shared_data, viewer, layer_name, colormap, (h, w), dtype,
+                             wait_for_writer=not wait)
             # Not marked validated: if the camera's real frames differ (a
             # binning change the ROI does not show), the first frame rebuilds.
             _invalidate_layer_shape_validation(shared_data, layer_name)
 
         from glados_pycromanager.GUI.napari_bridge import get_bridge
-        get_bridge(shared_data).submit(_build)
+        if wait:
+            try:
+                get_bridge(shared_data).submit(_build, wait=True, timeout=MDA_LAYER_PRECREATE_TIMEOUT_S)
+            except Exception:
+                # The first frame builds the layer as before; never fail the MDA over this.
+                logging.warning('MDA layer %r was not pre-created', layer_name, exc_info=True)
+        else:
+            get_bridge(shared_data).submit(_build)
 
+    if wait:
+        _read_and_build()
+        return None
     thread = Thread(target=_read_and_build, name='glados-mda-layer-precreate', daemon=True)
     thread.start()
     return thread
@@ -2292,6 +2319,18 @@ class napariHandler:
                         # worker creates the zarr, leaving every slice as zeros (black).
                         if self.shared_data.config.mda_config.vis_method == 'multiDstack':
                             self._preinit_mda_zarr(shared_data)
+                            #And the plan-shaped layer, named as requested (like the
+                            #pycromanager backends build it at Acquire), before run_mda():
+                            #layer-based API clients wait for it, and an externally
+                            #triggered MDA has no first frame to build it from.
+                            if shared_data.newestLayerName:
+                                _precreate_mda_layer(
+                                    shared_data, shared_data.newestLayerName,
+                                    getattr(shared_data, '_mdaLayerColorMap', 'gray') or 'gray',
+                                    wait=True)
+                        #What mda.armed will report (engine: GUI_napari.register_resilient_mmcore_mda_engine)
+                        from glados_pycromanager.api.mda_armed import prepare_expected
+                        prepare_expected(shared_data, output_path)
                         #Get the MDA plan
                         mda_sequence_useq = shared_data._mdaModeParams_useq
                         #Actually start the MDA. `output` is what makes pymmcore-plus
@@ -2404,6 +2443,12 @@ class napariHandler:
                 if getattr(shared_data, '_mdaCancelRequested', False):
                     logging.info('MDA cancelled before it started acquiring')
                 else:
+                    # The engine arms the camera itself, out of reach of a hook:
+                    # tell API clients (mda.armed) once it reports a running sequence.
+                    from glados_pycromanager.api.mda_armed import (
+                        prepare_expected, watch_pycromanager_armed)
+                    prepare_expected(shared_data, _pycromanager_expected_path(acq))
+                    watch_pycromanager_armed(shared_data)
                     acq.acquire(events)
         except Exception as exc:
             if not getattr(shared_data, '_mdaCancelRequested', False):
@@ -2958,6 +3003,18 @@ def stopLiveModeVisualisation(shared_data,layerName='Live'):
         shared_data._livemodeNapariHandler.visualisation_worker.quit()
         shared_data._livemodeNapariHandler._new_image.set()
 
+def _pycromanager_expected_path(acq):
+    """Where a pycromanager `Acquisition` will write its NDTiff data, or None (unsaved/unknown)."""
+    for read in (lambda: acq._dataset_disk_location, lambda: acq._dataset.path):
+        try:
+            path = read()
+        except Exception:  # noqa: BLE001 -- attribute names differ per backend/version
+            continue
+        if path:
+            return str(path)
+    return None
+
+
 def startMDAVisualisation(shared_data,layerName='MDA',layerColorMap='gray'):
     #Check for running mdaVisualisation threads and remove those
     for thread in [item['Thread'] for item in shared_data.RTAnalysisQueuesThreads]:
@@ -2985,6 +3042,7 @@ def startMDAVisualisation(shared_data,layerName='MDA',layerColorMap='gray'):
     
     #Set the latest layer name to be the layer name
     shared_data.newestLayerName = layerName
+    shared_data._mdaLayerColorMap = layerColorMap
     #Create an analysis thread which runs this MDA visualisation
     #2024-10-16 refactor attempt: next line isn't needed --> maybe image_queue_analysis isn't needed?
     # create_analysis_thread(shared_data,analysisInfo='mdaVisualisation',createNewThread=False,throughputThread=shared_data._mdamodeNapariHandler.image_queue_analysis) #type: ignore

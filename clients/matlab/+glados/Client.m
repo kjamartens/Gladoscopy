@@ -14,6 +14,10 @@ classdef Client < handle
     %   g.runMda(seq, 'C:/data', 'matlab_test');
     %   ev = g.waitFor('mda.finished', 300);
     %
+    %   % Hardware-triggered MDA: send no trigger before the camera is armed.
+    %   g.runMda(seq, 'C:/data', 'triggered');
+    %   armed = g.waitFor('mda.armed', 60);    % armed.data.n_images_expected pulses to send
+    %
     %   g.on('recipe.node', @(e) disp(e.data));   % callbacks from a timer
     %   g.stopListening();
     %
@@ -268,6 +272,9 @@ classdef Client < handle
         end
         function r = runMda(obj, sequence, saveFolder, saveName, layerName)
             %RUNMDA  Start an MDA from a useq-schema struct. Wait with waitFor('mda.finished').
+            %   For hardware triggers, first wait for waitFor('mda.armed'): the event's data
+            %   holds id, layer_name, save_path_expected and n_images_expected, and is
+            %   published once the camera is ready for triggers (earlier ones are lost).
             body = struct('sequence', sequence);
             if nargin >= 3 && ~isempty(saveFolder)
                 if nargin < 4, saveName = 'matlab'; end

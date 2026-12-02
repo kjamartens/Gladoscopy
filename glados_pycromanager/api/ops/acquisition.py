@@ -125,7 +125,7 @@ def start_mda(ctx, sequence, *, save_folder: str = "", save_name: str = "",
         "events": _count_events(seq), "frames_at_start": sd.latest_frame.counter,
     }
     ctx.gui_call(_start, sd, seq, seq, [save_folder or "", save_name or ""], layer_name,
-                 done_slot=_api_mda_done)
+                 done_slot=_api_mda_done, acquisition_id=acquisition_id)
     return {"acquisition_id": acquisition_id, "events": sd._api_mda_info["events"],
             "sequence": seq.model_dump(mode="json", exclude_unset=True)}
 

@@ -1366,6 +1366,29 @@ starts it from `_on_startup_ready`; `stop_api` runs on `aboutToQuit` **before**
   which reads exposure/pixel size/ROI through MIL **and MIL caches them**, so with no camera yet they
   stayed 0.0 (API `/pixel-size` 0, napari "Pixel size in MM set to 1", layers scaled 1 um). Load the
   config first, bind after. Tests: `test_mmcore_bind_after_config_load.py`, `test_api_routes.py`.
+- **`mda.armed` (2026-12-02): the camera is ready for hardware triggers.** An externally
+  triggered MDA must not get a trigger before the camera is armed, and layer-waiting clients
+  hung on PyMMCorePlus (its layer used to exist only after the first frame). `api/mda_armed.py`
+  publishes it once per MDA via `events.publish` (same path as `mda.started`): `begin_mda_run`
+  (called by `MDAGlados.start_mda` and the Nodz acquisition path) assigns `_mdaRunId`
+  (= the API's `acquisition_id`, which `mda.started` now carries too) and clears
+  `_mdaExpectedSavePath`/`_mdaExpectedImages`; the worker calls `prepare_expected` (save path,
+  event count, only when the API is on) before the engine starts. **PyMMCorePlus:**
+  `GUI_napari._build_armed_publishing_mda_engine_class` wraps whichever engine
+  `register_resilient_mmcore_mda_engine` picks; `post_sequence_started` (right after
+  `startSequenceAcquisition`) or `exec_single_event` (before the first `snapImage`) publishes,
+  once per `setup_sequence`, and only while `mdaMode` (live's legacy 999-frame MDA runs on the same
+  engine). It is the first burst only. **PycroManager (both engines):** no post-arm hook exists
+  (Python engine) or reachable (AcqEngJ; its `AcqNotification`s are pre-arm and dispatched
+  asynchronously), so `_run_pycromanager_mda` starts `watch_pycromanager_armed`: polls
+  `is_sequence_running()` / the latest-frame counter, falls back after 30 s (snap-per-event plans never
+  report a sequence). **Named layer on PyMMCorePlus:** `_precreate_mda_layer(..., wait=True)` is called by
+  the worker after `_preinit_mda_zarr` and *before* `run_mda()`, building the plan-shaped layer
+  inline (bridge `wait=True`) with `_build_mda_layer(wait_for_writer=False)`. That ordering is what
+  makes the old "skipped on MMCORE_PLUS" hazard (napari reading a chunk mid-write) moot: no frame exists
+  yet, and waiting for a writer's first write would block the GUI thread for an externally triggered
+  MDA. The Acquire-click call (`wait=False`) still skips MMCORE_PLUS. Tests: `tests/test_api_mda_armed.py`
+  (demo core for the engine, a fake core for the watcher).
 - **Clients:** `api/client.py` (stdlib + numpy only, copyable), `clients/matlab/+glados/Client.m`
   (matlab.net.http, long-poll events; JSON bodies must go via `MessageBody.Payload` bytes,
   since `Data` is JSON-encoded again, and path segments must not be pre-encoded),

@@ -480,7 +480,7 @@ def claim_mda_done_signal(shared_data, slot):
 
 
 def start_mda(shared_data, events, useq_sequence, save_loc, layer_name=None, *,
-              done_slot=None, active_object=None):
+              done_slot=None, active_object=None, acquisition_id=None):
     """Hand an MDA plan to the acquisition machinery and start it. GUI thread.
 
     The part of starting an MDA that does not depend on the MDA panel: where to
@@ -495,6 +495,8 @@ def start_mda(shared_data, events, useq_sequence, save_loc, layer_name=None, *,
         done_slot: becomes the sole `mda_acq_done_signal` listener
             (`claim_mda_done_signal`). Other code may still connect directly.
         active_object: recorded as `shared_data.activeMDAobject`.
+        acquisition_id: the id the ``mda.started`` / ``mda.armed`` events carry;
+            a fresh one when None (`api.mda_armed.begin_mda_run`).
     """
     _reset_mda_cancel_state(shared_data)
     shared_data._mdaModeSaveLoc = list(save_loc)
@@ -505,7 +507,10 @@ def start_mda(shared_data, events, useq_sequence, save_loc, layer_name=None, *,
         claim_mda_done_signal(shared_data, done_slot)
     try:
         from glados_pycromanager.api.events import publish
-        publish(shared_data, 'mda', 'started', layer_name=layer_name,
+        from glados_pycromanager.api.mda_armed import begin_mda_run
+        run_id = begin_mda_run(shared_data, acquisition_id)
+        shared_data._mdaLayerName = layer_name
+        publish(shared_data, 'mda', 'started', id=run_id, layer_name=layer_name,
                 save_folder=save_loc[0], save_name=save_loc[1])
     except ImportError:
         pass
@@ -1767,6 +1772,9 @@ class MDAGlados(CustomMainWindow):
         #Set this MDA object as the active MDA object in the shared_data
         self.shared_data.activeMDAobject = self
         claim_mda_done_signal(self.shared_data, self.MDA_acq_finished)
+        from glados_pycromanager.api.mda_armed import begin_mda_run
+        begin_mda_run(self.shared_data)
+        self.shared_data._mdaLayerName = self.shared_data.newestLayerName
         #And set the mdamode to be true
         self.shared_data.mdaMode = True
         logging.debug('ended setting mdamode params')

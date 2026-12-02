@@ -146,7 +146,8 @@ Every event is `{seq, t, topic, type, data}`. You filter by topic, by `topic.typ
 | Event | When |
 |---|---|
 | `acq.mode_changed` `{mode, on}` | Live or MDA mode flips, from any source. |
-| `mda.started` / `mda.finished` `{success, cancelled, path}` | Every MDA: from the GUI, from recipes or from the API. |
+| `mda.started` `{id, layer_name, save_folder, save_name}` / `mda.finished` `{success, cancelled, path}` | Every MDA: from the GUI, from recipes or from the API. `id` is the `acquisition_id` of `POST /mda`. |
+| `mda.armed` `{id, layer_name, save_path_expected, n_images_expected}` | Once per MDA, when the camera is ready for hardware triggers. See [Hardware-triggered MDAs](#hardware-triggered-mdas). |
 | `frame.live` / `frame.mda` `{counter, shape, dtype, axes}` | Each frame, rate-limited (`frame_event_max_hz`). Metadata only; fetch pixels separately. |
 | `snap.done` | A snap taken through the API. |
 | `hardware.changed` `{reason}` | Exposure, ROI or core changes. |
@@ -159,6 +160,40 @@ Every event is `{seq, t, topic, type, data}`. You filter by topic, by `topic.typ
 | `external.signal` `{name, value}` | `POST /signals/{name}`. |
 
 A response to a command carries `X-Glados-Seq`: the event seq at the moment the command arrived. The clients resume `wait_for` from it, so an event caused by the command cannot be missed. For example, `run_mda()` followed by `wait_for("mda.finished")` catches even an MDA that finishes immediately.
+
+### Hardware-triggered MDAs
+
+When the camera of an MDA is driven by external hardware triggers (a pulse generator, MATLAB's DAQ), the first trigger must not be sent before the camera is armed: it is lost, and the camera then waits for pulses that never come (`Expected 130, got 0`). Wait for `mda.armed` instead of for the MDA's napari layer:
+
+```python
+g.run_mda(sequence, save_folder="C:/data", save_name="triggered")
+armed = g.wait_for("mda.armed", timeout=60)      # armed["data"]["n_images_expected"] pulses to send
+start_trigger_generator(armed["data"]["n_images_expected"])
+g.wait_for("mda.finished", timeout=600)
+```
+
+```matlab
+g.runMda(seq, 'C:/data', 'triggered');
+armed = g.waitFor('mda.armed', 60);
+sendTriggers(armed.data.n_images_expected);
+g.waitFor('mda.finished', 600);
+```
+
+`mda.armed` is published once per MDA, through the same path as `mda.started`, so `wait_for` / `waitFor` cannot miss it even when it fires before the call returns. The payload:
+
+| Field | Meaning |
+|---|---|
+| `id` | The MDA's id: the `acquisition_id` that `POST /mda` returned. |
+| `layer_name` | The napari layer the MDA shows (the `layer_name` you passed). `null` when there is none. |
+| `save_path_expected` | Where the data will be written, or `null` when it is not saved or not known. |
+| `n_images_expected` | Images the plan produces (what the camera should be triggered for), or `null` when it could not be counted. |
+
+When it fires depends on the backend:
+
+* **PyMMCorePlus:** right after `startSequenceAcquisition` returned, for a hardware-sequenced burst; just before the first `snapImage`, for a plan with no sequenced event. The first burst only: with several bursts (one per z-step with `time_plan.interval = 0`) the camera is re-armed for each, and `mda.armed` does not repeat. A client that triggers across bursts needs a generator that is gated by the camera (the Z-settle option in the MDA panel closes, but does not remove, the gap between bursts).
+* **PycroManager (Python and Java engines):** the engine arms the camera itself, out of Glados' reach, so Glados polls the core and publishes as soon as it reports a running sequence acquisition or the first frame arrives. A plan that snaps one image per event never reports a sequence: `mda.armed` then comes with the first frame or, at the latest, 30 s after the start.
+
+On PyMMCorePlus the MDA's napari layer (named `layer_name`) is also created before the acquisition starts, as it is on PycroManager, so clients that wait for the layer keep working. With `vis_method` other than `multiDstack` there is no pre-built layer on either backend; use `mda.armed`.
 
 ## Sending signals into Glados
 
