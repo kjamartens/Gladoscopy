@@ -10,7 +10,7 @@ Glados-pycromanager: a Napari-based UI for Pycromanager (python-Micromanager) pl
 
 - Python 3.13 is required (`pyproject.toml`). Installs are **uv + `.venv` only** (conda support was dropped 2026-10-20: `environment.yaml`, `win_create_env.bat` and `make env` are gone).
 - End-user Windows setup: `install_windows.bat` (needs git + uv; offers to install uv; `/y` = unattended). It runs `uv venv --python 3.13 --seed .venv`, `uv pip install --compile-bytecode -e .`, the `install_check` stamp and `shortcuts install`. It must stay **CRLF** (`.gitattributes`): cmd mis-parses labels/`goto` in LF batch files.
-- **uv's Python + PyQt5 + pymmcore: load order of `msvcp140.dll`.** PyQt5 bundles an old `MSVCP140.dll` (`PyQt5/Qt5/bin`); if Qt is imported before pymmcore, every later module gets that copy and `pymmcore.CMMCore()` is an access violation. A conda-based Python (the old `.venv`s were built on miniconda 3.13.5) masks it with its own newer `MSVCP140.dll`; uv's python-build-standalone ships none, so on a uv `.venv` the test suite crashed (`test_recipe_stage_devices_real_core.py`), and with pymmcore 12.5.1 so did every GUI launch (in `loadSystemConfiguration`): the `glados_pycromanager.GUI` import chain loads Qt before `startup.py`'s early `import pymmcore` can help. `glados_pycromanager/__init__.py` now calls `win_runtime.preload_system_msvcp140()` (loads `System32\msvcp140.dll` unless some msvcp140 is already loaded) and `tests/conftest.py` imports the package first. A path where something else imports Qt *before* `glados_pycromanager` (napari launching the plugin) is not covered; it only uses the Java `Core()`, not `CMMCore`. Tests: `tests/test_win_runtime.py` (only a uv interpreter can actually fail it).
+- **uv's Python + PyQt5 + pymmcore: load order of `msvcp140.dll`.** PyQt5 bundles an old `MSVCP140.dll` (`PyQt5/Qt5/bin`); if Qt is imported before pymmcore, every later module gets that copy and `pymmcore.CMMCore()` is an access violation. A conda-based Python (the old `.venv`s were built on miniconda 3.13.5) masks it with its own newer `MSVCP140.dll`; uv's python-build-standalone ships none, so on a uv `.venv` the test suite crashed (`test_recipe_stage_devices_real_core.py`), and with pymmcore 12.5.1 so did every GUI launch (in `loadSystemConfiguration`): the `glados_pycromanager.GUI` import chain loads Qt before `startup.py`'s early `import pymmcore` can help. `glados_pycromanager/__init__.py` now calls `win_runtime.preload_system_msvcp140()` (loads `System32\msvcp140.dll` unless some msvcp140 is already loaded) and `tests/conftest.py` imports the package first. A path where something else imports Qt *before* `glados_pycromanager` (napari launching the plugin) is not covered; it only uses the Java `Core()`, not `CMMCore`. Tests: `tests/test_win_runtime.py` (only a uv interpreter can actually fail it). Since PR #22 the package `__init__` first runs `_msvc_runtime.preload_system_msvc_runtime()` (below: all four runtime DLLs, version-checked against Qt's), so this one is a fallback that normally finds msvcp140 already loaded.
 - On Windows the Makefile uses `uv` from PATH when `uv --version` answers (`_UV_ON_PATH`), else falls back to `python -m uv` bootstrapped into the PATH `python` — so `make dev` works on a machine with only git + uv + make.
 - Clean-room install check (no VM/Sandbox on the dev laptop): fresh `git init` copy of the tree, PATH = Windows + Git + a copied `uv.exe`, cold `UV_CACHE_DIR`, `UV_PYTHON_PREFERENCE=only-managed`, `APPDATA` redirected (shortcuts). The Claude harness sets `NoDefaultCurrentDirectoryInExePath=1`, so cmd will not run a bare `install_windows.bat` from the cwd there — clear it or use `.\`.
 - The dependency pin set in `pyproject.toml` is strict (numpy/pandas/scipy/napari/pyqt5/tensorflow all hard-pinned). Avoid casually bumping them; the GUI is sensitive to napari/PyQt5 versions.
@@ -812,6 +812,7 @@ acquisition, just materialised.
   - `MDAWidget` — Multi-D acquisition (`MDAGlados_plugin`)
   - `AutonomousMicroscopyWidget` — recipe graph (`autonomousMicroscopy_plugin`)
   Pattern: the parent `MainWidget` creates `core`, `shared_data`, `MM_JSON`, `livestate`, and child widgets read them off `parent.*` in their `__init__`.
+  napari creates its `QApplication` (without `AA_ShareOpenGLContexts`) *before* importing the plugin, so **nothing on the plugin's import chain may import `PyQt5.QtWebEngineWidgets` at module scope** — import it where a web view is built. `utils.py` had a dead one that broke the whole plugin. Tests: `tests/test_plugin_import_after_qapp.py`.
 - `GUI/napariGlados.py` — `napariHandler` and the real-time visualisation/analysis loop (`napariUpdateLive`, etc.). Uses `napari.qt.thread_worker` and yield-based generators, which is why several update functions live at module scope rather than inside a class.
   - **Live mode (T-C3):** `MDAConfig.live_mode_method` selects the path.
     `sequence` (default) runs `napariHandler.run_liveSequence_worker` — a plain
@@ -1385,6 +1386,20 @@ replaced it is what new code in these files should follow.
   `tests/test_mmcontrols_owner_thread.py::test_exposure_field_during_live_stops_sets_and_restarts_live`,
   `tests/test_mmcontrols_owner_thread.py::test_exposure_field_restarts_live_even_if_set_exposure_raises`.
 
+### Windows C++ runtime vs PyQt5 (`_msvc_runtime.py`)
+
+PyQt5 bundles `msvcp140.dll` 14.26. Windows binds a DLL import by name to an already
+loaded module, so once Qt is loaded every MM device adapter (`mmgr_dal_*.dll`) gets
+Qt's copy, and adapters built with VS 2022 17.10+ access-violate on a runtime < 14.40
+in `initializeDevice` / `loadSystemConfiguration` (Python *and* PyMMCorePlus backends;
+`make run` died with `Error -1073741819`). The old "import pymmcore before PyQt5" guard
+stopped working once pymmcore wheels shipped a name-mangled private
+`pymmcore.libs/msvcp140-<hash>.dll`. `glados_pycromanager/__init__.py` now calls
+`preload_system_msvc_runtime()`, which loads System32's `msvcp140*.dll`/`concrt140.dll`
+(when newer than Qt's) before anything imports PyQt5; it is a no-op once Qt is loaded,
+so a script must import `glados_pycromanager` first — `tests/conftest.py` does, because
+pytest-qt loads PyQt5 before any test. Tests: `tests/test_msvc_runtime_preload.py`.
+
 ### Windows scheduling hints
 
 `observability/process_priority.py`'s `apply_foreground_scheduling_hints()` runs once from
@@ -1874,5 +1889,6 @@ this file (T-B3, L2.4, …) refer to those plans. Look there for "why was it don
   startup −1.5 s (PyMMCorePlus), −0.6 s (Python). Tests: `tests/test_startup_circular_buffer.py`.
 - **`insiliscope.cfg` + Python backend segfaults in `start_headless`** (2026-10-13), even in a
   bare pycromanager script, while `MMConfig_demo.cfg` in the same install is fine. So the
-  documented `--profile-runtime` command currently crashes there. The cause is the
-  inSiliScope adapter or its environment, not Glados.
+  documented `--profile-runtime` command currently crashes there. Probably the C++
+  runtime clash (an adapter built with a newer MSVC than the demo's), which
+  `_msvc_runtime.py` now fixes; unverified on that machine.

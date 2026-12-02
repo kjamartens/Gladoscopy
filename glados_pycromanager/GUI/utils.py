@@ -20,7 +20,6 @@ from PyQt5.QtCore import QSize, Qt
 
 #Imports for PyQt5 (GUI)
 from PyQt5.QtGui import QColor, QFontMetrics, QIcon, QPainter, QPen
-from PyQt5.QtWebEngineWidgets import QWebEngineView  # noqa: F401 - must load before the QApplication exists
 from PyQt5.QtWidgets import (
     QCheckBox,
     QComboBox,
