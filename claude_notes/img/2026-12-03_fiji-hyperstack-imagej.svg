@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="420" viewBox="0 0 900 420" font-family="Segoe UI, Arial, sans-serif">
+<rect width="900" height="420" fill="#ffffff"/>
+<text x="20" y="30" font-size="18" font-weight="bold" fill="#1a202c">Read back in ImageJ 1.54p (headless Fiji macro, mean of each plane)</text>
+<text x="20" y="58" font-size="14" fill="#4a5568">Each test frame is filled with 1 + r1 + 10*time + 100*z (plain) or 1 + r1 + 10*z (snake).</text>
+<text x="20" y="95" font-size="15" font-weight="bold" fill="#2f855a">File &gt; Open, r1 &gt; z &gt; time: c=4 (time), z=3, t=2 (r1)</text>
+<text x="40" y="120" font-size="13" fill="#1a202c">frame t=1 (r1=0)</text>
+<text x="100" y="142" font-size="13" text-anchor="middle" fill="#2b6cb0">c1</text>
+<text x="138" y="142" font-size="13" text-anchor="middle" fill="#2b6cb0">c2</text>
+<text x="176" y="142" font-size="13" text-anchor="middle" fill="#2b6cb0">c3</text>
+<text x="214" y="142" font-size="13" text-anchor="middle" fill="#2b6cb0">c4</text>
+<text x="60" y="170" font-size="13" text-anchor="middle" fill="#2b6cb0">z1</text>
+<rect x="82" y="150" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="100" y="169" font-size="13" text-anchor="middle">1</text>
+<rect x="120" y="150" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="138" y="169" font-size="13" text-anchor="middle">11</text>
+<rect x="158" y="150" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="176" y="169" font-size="13" text-anchor="middle">21</text>
+<rect x="196" y="150" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="214" y="169" font-size="13" text-anchor="middle">31</text>
+<text x="60" y="200" font-size="13" text-anchor="middle" fill="#2b6cb0">z2</text>
+<rect x="82" y="180" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="100" y="199" font-size="13" text-anchor="middle">101</text>
+<rect x="120" y="180" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="138" y="199" font-size="13" text-anchor="middle">111</text>
+<rect x="158" y="180" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="176" y="199" font-size="13" text-anchor="middle">121</text>
+<rect x="196" y="180" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="214" y="199" font-size="13" text-anchor="middle">131</text>
+<text x="60" y="230" font-size="13" text-anchor="middle" fill="#2b6cb0">z3</text>
+<rect x="82" y="210" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="100" y="229" font-size="13" text-anchor="middle">201</text>
+<rect x="120" y="210" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="138" y="229" font-size="13" text-anchor="middle">211</text>
+<rect x="158" y="210" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="176" y="229" font-size="13" text-anchor="middle">221</text>
+<rect x="196" y="210" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="214" y="229" font-size="13" text-anchor="middle">231</text>
+<text x="270" y="120" font-size="13" fill="#1a202c">frame t=2 (r1=1)</text>
+<text x="330" y="142" font-size="13" text-anchor="middle" fill="#2b6cb0">c1</text>
+<text x="368" y="142" font-size="13" text-anchor="middle" fill="#2b6cb0">c2</text>
+<text x="406" y="142" font-size="13" text-anchor="middle" fill="#2b6cb0">c3</text>
+<text x="444" y="142" font-size="13" text-anchor="middle" fill="#2b6cb0">c4</text>
+<text x="290" y="170" font-size="13" text-anchor="middle" fill="#2b6cb0">z1</text>
+<rect x="312" y="150" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="330" y="169" font-size="13" text-anchor="middle">2</text>
+<rect x="350" y="150" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="368" y="169" font-size="13" text-anchor="middle">12</text>
+<rect x="388" y="150" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="406" y="169" font-size="13" text-anchor="middle">22</text>
+<rect x="426" y="150" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="444" y="169" font-size="13" text-anchor="middle">32</text>
+<text x="290" y="200" font-size="13" text-anchor="middle" fill="#2b6cb0">z2</text>
+<rect x="312" y="180" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="330" y="199" font-size="13" text-anchor="middle">102</text>
+<rect x="350" y="180" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="368" y="199" font-size="13" text-anchor="middle">112</text>
+<rect x="388" y="180" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="406" y="199" font-size="13" text-anchor="middle">122</text>
+<rect x="426" y="180" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="444" y="199" font-size="13" text-anchor="middle">132</text>
+<text x="290" y="230" font-size="13" text-anchor="middle" fill="#2b6cb0">z3</text>
+<rect x="312" y="210" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="330" y="229" font-size="13" text-anchor="middle">202</text>
+<rect x="350" y="210" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="368" y="229" font-size="13" text-anchor="middle">212</text>
+<rect x="388" y="210" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="406" y="229" font-size="13" text-anchor="middle">222</text>
+<rect x="426" y="210" width="36" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="444" y="229" font-size="13" text-anchor="middle">232</text>
+<text x="520" y="95" font-size="15" font-weight="bold" fill="#b7791f">Snake z, r1=3 x z=4 (z reversed in r1=1)</text>
+<text x="520" y="120" font-size="13" fill="#1a202c">order in the file</text>
+<text x="710" y="120" font-size="13" fill="#1a202c">TIFF Virtual Stack shows</text>
+<text x="512" y="154" font-size="13" text-anchor="end" fill="#2b6cb0">r1=0</text>
+<rect x="520" y="135" width="40" height="28" fill="#f7fafc" stroke="#a0aec0"/><text x="540" y="154" font-size="13" text-anchor="middle">1</text>
+<rect x="562" y="135" width="40" height="28" fill="#f7fafc" stroke="#a0aec0"/><text x="582" y="154" font-size="13" text-anchor="middle">11</text>
+<rect x="604" y="135" width="40" height="28" fill="#f7fafc" stroke="#a0aec0"/><text x="624" y="154" font-size="13" text-anchor="middle">21</text>
+<rect x="646" y="135" width="40" height="28" fill="#f7fafc" stroke="#a0aec0"/><text x="666" y="154" font-size="13" text-anchor="middle">31</text>
+<rect x="710" y="135" width="40" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="730" y="154" font-size="13" text-anchor="middle">1</text>
+<rect x="752" y="135" width="40" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="772" y="154" font-size="13" text-anchor="middle">11</text>
+<rect x="794" y="135" width="40" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="814" y="154" font-size="13" text-anchor="middle">21</text>
+<rect x="836" y="135" width="40" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="856" y="154" font-size="13" text-anchor="middle">31</text>
+<text x="512" y="186" font-size="13" text-anchor="end" fill="#2b6cb0">r1=1</text>
+<rect x="520" y="167" width="40" height="28" fill="#fff5f5" stroke="#c53030"/><text x="540" y="186" font-size="13" text-anchor="middle">32</text>
+<rect x="562" y="167" width="40" height="28" fill="#fff5f5" stroke="#c53030"/><text x="582" y="186" font-size="13" text-anchor="middle">22</text>
+<rect x="604" y="167" width="40" height="28" fill="#fff5f5" stroke="#c53030"/><text x="624" y="186" font-size="13" text-anchor="middle">12</text>
+<rect x="646" y="167" width="40" height="28" fill="#fff5f5" stroke="#c53030"/><text x="666" y="186" font-size="13" text-anchor="middle">2</text>
+<rect x="710" y="167" width="40" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="730" y="186" font-size="13" text-anchor="middle">2</text>
+<rect x="752" y="167" width="40" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="772" y="186" font-size="13" text-anchor="middle">12</text>
+<rect x="794" y="167" width="40" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="814" y="186" font-size="13" text-anchor="middle">22</text>
+<rect x="836" y="167" width="40" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="856" y="186" font-size="13" text-anchor="middle">32</text>
+<text x="512" y="218" font-size="13" text-anchor="end" fill="#2b6cb0">r1=2</text>
+<rect x="520" y="199" width="40" height="28" fill="#f7fafc" stroke="#a0aec0"/><text x="540" y="218" font-size="13" text-anchor="middle">3</text>
+<rect x="562" y="199" width="40" height="28" fill="#f7fafc" stroke="#a0aec0"/><text x="582" y="218" font-size="13" text-anchor="middle">13</text>
+<rect x="604" y="199" width="40" height="28" fill="#f7fafc" stroke="#a0aec0"/><text x="624" y="218" font-size="13" text-anchor="middle">23</text>
+<rect x="646" y="199" width="40" height="28" fill="#f7fafc" stroke="#a0aec0"/><text x="666" y="218" font-size="13" text-anchor="middle">33</text>
+<rect x="710" y="199" width="40" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="730" y="218" font-size="13" text-anchor="middle">3</text>
+<rect x="752" y="199" width="40" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="772" y="218" font-size="13" text-anchor="middle">13</text>
+<rect x="794" y="199" width="40" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="814" y="218" font-size="13" text-anchor="middle">23</text>
+<rect x="836" y="199" width="40" height="28" fill="#f0fff4" stroke="#2f855a"/><text x="856" y="218" font-size="13" text-anchor="middle">33</text>
+<text x="520" y="260" font-size="13" fill="#c53030">File &gt; Open stops after 4 planes here</text>
+<text x="520" y="278" font-size="13" fill="#c53030">(first backwards pixel offset)</text>
+<text x="20" y="360" font-size="14" fill="#4a5568">Every plane is where its NDTiff coordinates say: c = fastest axis, z = next, t = slowest. Calibration read back:</text>
+<text x="20" y="382" font-size="14" fill="#4a5568">pixel 0.1 micron, z spacing 0.25 micron. The snake dataset is ordered by coordinate, so z runs bottom to top in every repeat.</text>
+</svg>

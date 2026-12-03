@@ -182,7 +182,7 @@ g.runMda(seq, 'C:/data', 'snake', 'MDA', 'repeats', struct('r1', R), ...
 
 The MATLAB client sends `'alternate'` (char, string or cellstr) and `'loop_order'` as JSON lists, also for a single name.
 
-`GET /mda/last/metadata` returns `{summary, metadata_path, frames_path}` for the last saved run, and with `?frames=true` also `columns` and `rows` (one row per frame). It answers `404` when the last run stored none. `GET /mda/last` reports the two paths too, and `GET /mda/last/frame` takes any axis name as a query parameter (`?r1=2&z=0&time=5`).
+After an NDTiff save the `.tif` files are already ImageJ hyperstacks when `mda.finished` arrives (capability `mda.fiji_hyperstack`; `fiji_hyperstack` in the event is the outcome, or null when it did not run). `GET /mda/last/metadata` returns `{summary, metadata_path, frames_path}` for the last saved run, and with `?frames=true` also `columns` and `rows` (one row per frame). It answers `404` when the last run stored none. `GET /mda/last` reports the two paths too, and `GET /mda/last/frame` takes any axis name as a query parameter (`?r1=2&z=0&time=5`).
 
 Errors come back as `{"error", "detail"}` with one of these statuses:
 
@@ -215,7 +215,7 @@ Every event is `{seq, t, topic, type, data}`. You filter by topic, by `topic.typ
 | Event | When |
 |---|---|
 | `acq.mode_changed` `{mode, on}` | Live or MDA mode flips, from any source. |
-| `mda.started` `{id, layer_name, save_folder, save_name, loop_order, alternate, store_metadata, arm_once}` / `mda.finished` `{success, cancelled, path, metadata_path}` | Every MDA: from the GUI, from recipes or from the API. `id` is the `acquisition_id` of `POST /mda`. |
+| `mda.started` `{id, layer_name, save_folder, save_name, loop_order, alternate, store_metadata, arm_once}` / `mda.finished` `{success, cancelled, path, metadata_path, fiji_hyperstack}` | Every MDA: from the GUI, from recipes or from the API. `id` is the `acquisition_id` of `POST /mda`. |
 | `mda.armed` `{id, layer_name, save_path_expected, n_images_expected}` | Once per MDA, when the camera is ready for hardware triggers. See [Hardware-triggered MDAs](#hardware-triggered-mdas). |
 | `frame.live` / `frame.mda` `{counter, shape, dtype, axes}` | Each frame, rate-limited (`frame_event_max_hz`). Metadata only; fetch pixels separately. |
 | `snap.done` | A snap taken through the API. |

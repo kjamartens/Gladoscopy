@@ -1891,6 +1891,18 @@ class napariHandler:
             logging.exception('Could not start recording acquisition metadata')
         return self._metadata_recorder
 
+    def _apply_fiji_hyperstack(self, dataset_path):
+        """Make the finished NDTiff open in Fiji as a hyperstack (Core/fiji_hyperstack.py).
+
+        Must run after the files are closed and before the MDA reports done: MATLAB
+        clients check the files right after ``mda.finished``. Never raises; the result
+        also goes into the Store-metadata summary, so call it before
+        `_finish_metadata_recording`.
+        """
+        from glados_pycromanager.Core.fiji_hyperstack import apply_after_mda
+        return apply_after_mda(self.shared_data, dataset_path,
+                               recorder=getattr(self, '_metadata_recorder', None))
+
     def _finish_metadata_recording(self, dataset_path=None, dataset=None, success=True):
         """Write the metadata side-car files. Idempotent (the recorder is dropped)."""
         recorder = getattr(self, '_metadata_recorder', None)
@@ -2425,9 +2437,15 @@ class napariHandler:
                             acq_kwargs['image_saved_fn'] = self.grab_image_liveVisualisation_and_liveAnalysis_savedFn
                         logging.debug("Starting mda acq at location %s,%s", savefolder, savename)
                         acq = self._run_pycromanager_mda(Acquisition, acq_kwargs)
+                        finished_dataset = None
+                        try:
+                            finished_dataset = acq.get_dataset() if acq is not None else None
+                        except Exception:
+                            logging.exception('Could not get the finished MDA dataset')
+                        #Fiji hyperstack: the engine finished the files, mda.finished not yet sent
+                        self._apply_fiji_hyperstack(getattr(finished_dataset, 'path', None))
                         #"Store metadata": the side-car files, next to the finished dataset
                         if getattr(self, '_metadata_recorder', None) is not None:
-                            finished_dataset = acq.get_dataset() if acq is not None else None
                             self._finish_metadata_recording(
                                 getattr(finished_dataset, 'path', None), dataset=finished_dataset)
 
@@ -2502,10 +2520,15 @@ class napariHandler:
 
     def _end_glados_frame_pipeline(self, output_path):
         """Drain the ring (the multiDstack finalisation must not run with zarr writes
-        pending), then finish the NDTiff archive and the metadata side-car files.
+        pending), then finish the NDTiff archive, make it a Fiji hyperstack and write the metadata
+        side-car files.
         Call once nothing submits frames any more."""
+        had_ndtiff = getattr(self, '_ndtiff_dataset', None) is not None
         self._stop_frame_ring_consumer()
         self._finish_ndtiff_store()
+        #Fiji hyperstack: the files are closed, mda.finished not yet sent
+        if had_ndtiff:
+            self._apply_fiji_hyperstack(output_path)
         self._finish_metadata_recording(output_path)
 
     def _run_arm_once_mda(self, savefolder, savename):

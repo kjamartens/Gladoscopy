@@ -559,6 +559,7 @@ def _reset_mda_cancel_state(shared_data) -> None:
     shared_data._mdaCancelRequested = False
     shared_data._mdaModeAcqData = None
     shared_data.mdaMetadataPaths = None
+    shared_data.mdaFijiHyperstack = None
     # Per-run options: each start site sets the ones it uses after this.
     shared_data._mdaArmOnce = False
     shared_data._mdaTriggerTimeoutS = None

@@ -100,6 +100,16 @@ class MDAConfig:
         "'make bench-storage' (docs/bench-storage.txt). Ignored by the "
         "pycromanager backends, which always save NDTiff.",
         input_type="dropdown", options=["ndtiff", "ome-tiff", "ome-zarr", "none"])
+    fiji_hyperstack: bool = setting(
+        True,
+        "Make NDTiff datasets open in Fiji as a hyperstack",
+        "After an MDA saved as NDTiff, append an ImageJ hyperstack description and "
+        "IFD chain to each .tif so Fiji's File > Open shows the axes as sliders "
+        "(fastest axis = channels, then slices, then frames). Pixels, metadata and "
+        "NDTiff.index are untouched, and the change can be undone byte-exact. "
+        "Skipped (and logged) for one axis, more than three, or an incomplete "
+        "acquisition. See Core/fiji_hyperstack.py.",
+        input_type="checkbox")
     mmcore_wait_for_z_settle: str = setting(
         "False",
         "Wait for Z to settle before arming the camera (pymmcore-plus)",
