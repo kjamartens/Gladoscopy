@@ -17,6 +17,12 @@ Changes since May 2026. Design notes and per-step decisions from this period are
   changing the pixels, the metadata or `NDTiff.index`, and reversibly. On by default; see
   *User guide → Multi-D acquisition → Opening an NDTiff acquisition in Fiji*. API capability
   `mda.fiji_hyperstack`; `mda.finished` carries the outcome.
+- **Alternating ("snake") loops** in Multi-D acquisition: a loop can reverse direction on every
+  other pass of the loops around it, e.g. a z-stack that goes bottom-top, top-bottom, ... between
+  repeats, with no move at a turnaround. Indices still name the position, so the data and the
+  frames table are unchanged apart from the order. A **Snake** column in the loop-order table,
+  `alternate` on `POST /mda` (capability `mda.alternate`; Python, MATLAB clients), stored in
+  `<name>_metadata.json` as `plan.alternate`. Works with arm-once.
 - **Arm camera once (external trigger)** for Multi-D acquisition: the whole plan runs as one
   camera sequence, and Z / XY / channel change between trigger blocks while the camera stays
   armed. Without it, every backend re-armed the camera per z-plane, and a free-running trigger

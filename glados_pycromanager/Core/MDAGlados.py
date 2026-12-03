@@ -537,6 +537,7 @@ def start_mda(shared_data, events, useq_sequence, save_loc, layer_name=None, *,
         publish(shared_data, 'mda', 'started', id=run_id, layer_name=layer_name,
                 save_folder=save_loc[0], save_name=save_loc[1],
                 loop_order=plan_to_dict(useq_sequence)['loop_order'],
+                alternate=plan_to_dict(useq_sequence).get('alternate', []),
                 store_metadata=bool(store_metadata), arm_once=bool(arm_once))
     except ImportError:
         pass
@@ -700,7 +701,8 @@ class MDAGlados(CustomMainWindow):
                 loop_order: list | None = None,
                 repeats: dict | None = None,
                 store_metadata: bool = True,
-                arm_once: bool = False):
+                arm_once: bool = False,
+                alternate: list | None = None):
         """
         Initializes the MDAGlados class with the provided parameters.
         
@@ -779,6 +781,8 @@ class MDAGlados(CustomMainWindow):
         # state files and recipes written before repeats existed still load.
         self.repeats = {str(k): dict(v) for k, v in dict(repeats or {}).items()}
         self.loop_order = list(loop_order) if loop_order else list(order or '')
+        # Loops that snake (reverse on every other pass of the loops around them)
+        self.alternate = [str(t) for t in (alternate or [])]
         self.store_metadata = bool(store_metadata)
         # One camera sequence for the whole plan (externally triggered camera): Core/arm_once.py
         self.arm_once = bool(arm_once)
@@ -1172,7 +1176,7 @@ class MDAGlados(CustomMainWindow):
         # dimension rows it shows.
         self.loopOrderGroupBox = Section("Loop order", "mda.loops")
         self.loopOrderTable = LoopOrderTable()
-        self.loopOrderTable.set_state(self.loop_order, self.repeats)
+        self.loopOrderTable.set_state(self.loop_order, self.repeats, self.alternate)
         self.loopOrderEditor = ListEditor(self.loopOrderTable, stretch_columns=(0,),
                                           min_rows=MDA_LIST_MIN_ROWS)
         self.loopOrder_moveUpButton = self.loopOrderEditor.add_action('Move Up', self.loopOrderTable.moveUp)
@@ -1999,6 +2003,7 @@ class MDAGlados(CustomMainWindow):
         # if self.orderGroupBox.isEnabled():
         self.loop_order = self.loopOrderTable.loop_order()
         self.repeats = self.loopOrderTable.repeats()
+        self.alternate = self.loopOrderTable.alternate()
         self.order = ''.join(token for token in self.loop_order if not is_repeat_key(token))
         self.store_metadata = self.storeMetadataCheckbox.isChecked()
         self.arm_once = self.armOnceCheckbox.isChecked()
@@ -2147,6 +2152,7 @@ class MDAGlados(CustomMainWindow):
                       if token in order or token in repeats]
         loop_order += [letter for letter in order if letter not in loop_order]
         self.loop_order = loop_order
+        alternate = [t for t in (getattr(self, 'alternate', None) or []) if t in loop_order]
         sequence = useq.MDASequence(
             axis_order = ''.join(t for t in loop_order if not is_repeat_key(t)),
             time_plan = {"interval": self.time_interval_s, "loops": self.num_time_points},
@@ -2155,7 +2161,7 @@ class MDAGlados(CustomMainWindow):
             stage_positions=xy_pos
         )
         try:
-            self.mda_useq = build_plan(sequence, loop_order, repeats)
+            self.mda_useq = build_plan(sequence, loop_order, repeats, alternate or None)
             problems = []
         except ValueError as exc:
             self.mda_useq = sequence

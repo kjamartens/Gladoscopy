@@ -335,7 +335,9 @@ popping the backlog under GIL contention. A DAQ with 120-140 ms z-gaps therefore
 starts. The frames were then silently labelled one block off, and the last burst hung for
 `timeout_first_frame`.
 - `Core/arm_once.py` (no Qt) holds `ArmOnceSchedule` (blocks = runs of equal
-  `HardwareState`), `arm_once_problems(plan)`, the `run_arm_once` generator and
+  `block_key`: the `HardwareState` *plus the event index on every loop but `t`*, so a block is
+  one trigger block even when two in a row need the same state -- a repeat of a z-less plan, or
+  a snake turnaround; that transition's `changed_fields` is empty and sends nothing), `arm_once_problems(plan)`, the `run_arm_once` generator and
   `MILArmOnceHardware`.
   - `arm_once_problems` refuses any Time or repeat interval, mixed exposures, autofocus/SLM/ROI.
   - `run_arm_once` makes one `start(N)` call. It applies a block's transition once
@@ -550,6 +552,17 @@ two buttons sat in the unrelated debug-button row).
 - `loop_order` lists every loop outermost first and mixes axis letters with repeat keys.
   `MDAPlan.events()` walks `itertools.product` over the levels and copies the base
   sequence's event for each hit, so useq's own skips (`acquire_every`, `do_stack`) survive.
+- **`alternate` ("snake", 2026-12-03)**: `MDAPlan.alternate` (tuple of loop tokens,
+  `normalise_alternate`, a token not in the loop order is a `ValueError`) reverses a level's
+  values on odd passes, parity = linear index of the odometer over *all* enclosing levels
+  (`MDAPlan._positions` yields `(counter, positions)`). Indices are **not** renumbered (the
+  event keeps its position's useq index), so axes, frames.csv and counts are unchanged; only the
+  order is. Timing uses the un-reversed `counter` step, so an alternating timed loop still runs
+  forwards in time. `build_plan(..., alternate)` returns an `MDAPlan` (even without repeats)
+  whenever something alternates. Panel: the loop table's `Snake` column (`COLUMN_SNAKE`,
+  disabled on row 0), `MDAGlados.alternate` (plain list attribute, stored in state/recipes).
+  API: `alternate` on `POST /mda` (list or one string), echoed; capability `mda.alternate`.
+  Tests: `test_mda_plan_alternate.py`.
 - Anything that holds "the plan" may now hold an `MDAPlan`: `MDAGlados.mda_useq`,
   `shared_data._mdaModeParams_useq`, and what the API passes to `start_mda`. Use the module
   helpers (`plan_events`, `plan_event_count`, `plan_problems`, `plan_to_dict`, `is_plan`)

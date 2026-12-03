@@ -71,9 +71,22 @@ def changed_fields(prev: HardwareState | None, nxt: HardwareState) -> set:
     return {n for n in names if getattr(prev, n) != getattr(nxt, n)}
 
 
+def block_key(event):
+    """What starts a new block: the hardware state, plus the event's index on every loop
+    except time. So a block is one trigger block (one pass of the innermost non-time
+    loops) even when two consecutive ones ask for the same state -- a repeat of a plan
+    without Z, or the turnaround of an alternating ("snake") Z loop, where the
+    transition between them changes nothing (`changed_fields` is empty)."""
+    index = getattr(event, "index", None) or {}
+    loops = tuple(sorted((str(getattr(k, "value", k)), int(v)) for k, v in dict(index).items()
+                         if str(getattr(k, "value", k)) != "t"))
+    return state_of(event), loops
+
+
 @dataclass(frozen=True)
 class Block:
-    """Consecutive frames ``[start, end)`` acquired in one hardware state."""
+    """Consecutive frames ``[start, end)`` acquired in one hardware state and one
+    combination of the non-time loops (`block_key`)."""
     start: int
     end: int
     state: HardwareState
@@ -96,7 +109,7 @@ class ArmOnceSchedule:
         blocks = []
         start = 0
         for i in range(1, len(events) + 1):
-            if i == len(events) or state_of(events[i]) != state_of(events[start]):
+            if i == len(events) or block_key(events[i]) != block_key(events[start]):
                 blocks.append(Block(start, i, state_of(events[start]), events[start]))
                 start = i
         return cls(events, tuple(blocks))

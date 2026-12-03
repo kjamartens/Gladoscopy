@@ -63,6 +63,13 @@ Glados shows a warning under the table, and does not start the acquisition, whil
 one of these rules. With PyMMCorePlus, a plan with repeats cannot be saved as OME-TIFF or OME-Zarr
 (pymmcore-plus would write it as one flat stack); use NDTiff.
 
+Tick **Snake** on a row to make that loop alternate direction: on every other pass of the loops
+above it, it runs in reverse. With Repeat r1, Z (snake), Time the z-stack goes bottom to top,
+top to bottom, bottom to top, ..., so the stage does not travel back between repeats. The data
+keeps each frame's real position: in a reversed pass the Z index still names the plane it was
+taken at. Loops below the snaking one are unaffected, and the outermost row has nothing to
+alternate, so its box is greyed out.
+
 ## Opening an NDTiff acquisition in Fiji
 
 Fiji does not read `NDTiff.index`, so it used to open an NDTiff dataset as one flat stack in

@@ -236,3 +236,26 @@ def test_apply_after_mda_respects_setting_and_records_in_summary(tmp_path):
 def test_capability_is_listed():
     from glados_pycromanager.api.ops.system import CAPABILITIES
     assert "mda.fiji_hyperstack" in CAPABILITIES["acquisition"]
+
+
+def test_glados_snake_plan_end_to_end(tmp_path):
+    """A real `alternate=("z",)` plan (PR #30), written in event order with the
+    coordinates Glados' own NDTiff writer uses, comes out z bottom -> top per repeat."""
+    import useq
+    from glados_pycromanager.Core.mda_plan import build_plan
+    from glados_pycromanager.GUI.napariGlados import ndtiff_coordinates
+
+    seq = useq.MDASequence(z_plan={"absolute": [0.0, 0.3, 0.6]},
+                           time_plan={"interval": 0, "loops": 2}, axis_order="zt")
+    plan = build_plan(seq, ["r1", "z", "t"], {"r1": 3}, ["z"])
+    coords = [ndtiff_coordinates(e) for e in plan.events()]
+    folder = _write(tmp_path, coords)
+    sd = SimpleNamespace(config=SimpleNamespace(mda_config=SimpleNamespace(fiji_hyperstack=True)),
+                         _mdaModeParams_useq=plan, hw_pixel_size_um=0.1)
+    info = fh.apply_after_mda(sd, folder)
+    assert info["axes"] == ["time", "z", "r1"] and info["dims"] == [2, 3, 3]
+    assert info["order"] == fh.ORDER_VIRTUAL
+    pages, desc = _pages(os.path.join(folder, "NDTiffStack.tif"))
+    assert "spacing=0.3" in desc and len(pages) == 18
+    for got, want in zip(pages, _imagej_order(info["axes"], info["dims"])):
+        np.testing.assert_array_equal(got, _image(want))

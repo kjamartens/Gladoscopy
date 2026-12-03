@@ -437,3 +437,69 @@ def test_mda_arm_once_refuses_intervals(api, started, body):
 def test_capabilities_list_arm_once(api):
     client, *_ = api
     assert "mda.arm_once" in client.get("/api/v1/capabilities").json()["acquisition"]
+
+
+# ------------------------------------------------------- alternating ("snake") loops
+
+
+def test_mda_alternate_is_passed_through_and_echoed(api, started):
+    from glados_pycromanager.Core.mda_plan import is_plan
+
+    client, *_ = api
+    r = client.post("/api/v1/mda", json={
+        "sequence": _ZT, "repeats": {"r1": {"count": 3}}, "loop_order": ["r1", "z", "t"],
+        "alternate": ["z"], "arm_once": True})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["alternate"] == ["z"] and out["events"] == 36
+    (args, _kwargs), = started
+    plan = args[1]
+    assert is_plan(plan) and plan.alternate == ("z",)
+    assert [e.index["z"] for e in plan.events() if e.index["r1"] == 1 and e.index["t"] == 0] == [2, 1, 0]
+
+
+def test_mda_without_alternate_echoes_an_empty_list(api, started):
+    client, *_ = api
+    r = client.post("/api/v1/mda", json={"sequence": _ZT})
+    assert r.status_code == 200 and r.json()["alternate"] == []
+
+
+@pytest.mark.parametrize("alternate", [["q"], ["r2"]])
+def test_mda_invalid_alternate_is_a_400(api, started, alternate):
+    client, *_ = api
+    r = client.post("/api/v1/mda", json={
+        "sequence": _ZT, "repeats": {"r1": {"count": 2}}, "loop_order": ["r1", "z", "t"],
+        "alternate": alternate})
+    assert r.status_code == 400, r.text
+    assert "alternate" in r.json()["detail"] and alternate[0] in r.json()["detail"]
+    assert started == []
+
+
+def test_mda_alternate_takes_a_single_name_as_a_string(api, started):
+    client, *_ = api
+    r = client.post("/api/v1/mda", json={"sequence": _ZT, "alternate": "z",
+                                         "loop_order": ["t", "z"]})
+    assert r.status_code == 200 and r.json()["alternate"] == ["z"], r.text
+
+
+def test_mda_alternate_of_the_wrong_type_is_refused(api, started):
+    client, *_ = api
+    r = client.post("/api/v1/mda", json={"sequence": _ZT, "alternate": 5})
+    assert r.status_code == 422 and started == []
+
+
+def test_capabilities_list_alternate(api):
+    client, *_ = api
+    assert "mda.alternate" in client.get("/api/v1/capabilities").json()["acquisition"]
+
+
+def test_python_client_sends_alternate_as_a_list(monkeypatch):
+    from glados_pycromanager.api.client import GladosClient
+
+    sent = []
+    g = GladosClient.__new__(GladosClient)
+    monkeypatch.setattr(g, "post", lambda path, body: sent.append(body) or {}, raising=False)
+    g.run_mda({}, alternate="z")
+    g.run_mda({}, alternate=["c", "z"])
+    g.run_mda({})
+    assert [b.get("alternate") for b in sent] == [["z"], ["c", "z"], None]

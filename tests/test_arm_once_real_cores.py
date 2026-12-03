@@ -41,7 +41,7 @@ def _armed(sd):
     return [e for e in sd.api_events.since(0)[0] if (e["topic"], e["type"]) == ("mda", "armed")]
 
 
-def _run_mmcore(arm_once):
+def _run_mmcore(arm_once, plan=None):
     from pymmcore_plus import CMMCorePlus
 
     from glados_pycromanager.Core.mda_plan import plan_events
@@ -57,7 +57,7 @@ def _run_mmcore(arm_once):
     core.setZPosition = lambda *a: (zs.append(round(a[-1], 3)), real_z(*a))[1]
     core.mda.events.frameReady.connect(
         lambda img, ev, md: frames.append((dict(ev.index), ev.z_pos, img.shape)))
-    core.run_mda(list(plan_events(_plan()))).join()
+    core.run_mda(list(plan_events(plan if plan is not None else _plan()))).join()
     return sd, starts, zs, frames
 
 
@@ -74,6 +74,27 @@ def test_mmcore_arm_once_is_one_sequence_with_z_moves_between_blocks():
     assert all(f[1] == f[0]["z"] - 1 for f in frames)
     assert len(_armed(sd)) == 1
     assert sd._mdaArmOnceStats.received == 24 and sd._mdaArmOnceStats.transitions == 5
+
+
+@_SKIP_ON_CI
+@pytest.mark.slow
+@pytest.mark.usefixtures("direct_mmcore_signals")
+def test_mmcore_arm_once_snake_z_stays_put_at_the_turnaround():
+    """alternate=["z"]: one sequence, z runs -1 0 1 | 1 0 -1, so the turnaround is a
+    transition with no move; every frame keeps the index of its plane."""
+    seq = useq.MDASequence(z_plan={"range": 2, "step": 1},
+                           time_plan={"interval": 0, "loops": 4}, axis_order="zt")
+    plan = build_plan(seq, ["r1", "z", "t"], {"r1": {"count": 2}}, ["z"])
+    sd, starts, zs, frames = _run_mmcore(arm_once=True, plan=plan)
+    assert len(starts) == 1 and starts[0][0] == 24
+    assert zs == [-1.0, 0.0, 1.0, 0.0, -1.0]
+    expected = [{"r1": r, "z": z, "t": t} for r, planes in ((0, (0, 1, 2)), (1, (2, 1, 0)))
+                for z in planes for t in range(4)]
+    assert [f[0] for f in frames] == expected
+    assert all(f[1] == f[0]["z"] - 1 for f in frames)
+    assert len(_armed(sd)) == 1
+    stats = sd._mdaArmOnceStats
+    assert stats.received == 24 and stats.transitions == 5 and not stats.transition_errors
 
 
 @_SKIP_ON_CI

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="300" viewBox="0 0 780 300">
+<rect width="780" height="300" fill="#ffffff"/>
+<text x="20" y="30" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#2d3748" text-anchor="start" font-weight="bold">Arm-once with alternate = ["z"]: one camera sequence, R × Nz blocks of F frames</text>
+<rect x="40" y="50" width="700" height="24" rx="4" fill="#ebf8ff" stroke="#2b6cb0"/>
+<text x="390" y="67" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#2b6cb0" text-anchor="middle" font-weight="normal">camera armed once: startSequenceAcquisition(R · Nz · F), never re-armed</text>
+<rect x="50" y="95" width="100" height="46" rx="4" fill="#f7fafc" stroke="#2d3748"/>
+<text x="100.0" y="114" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#2d3748" text-anchor="middle" font-weight="bold">block 0</text>
+<text x="100.0" y="132" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#2d3748" text-anchor="middle" font-weight="normal">r1=0  z=0</text>
+<line x1="157.5" y1="145" x2="157.5" y2="175" stroke="#2b6cb0" stroke-width="2"/>
+<polygon points="152.5,170 162.5,170 157.5,178" fill="#2b6cb0"/>
+<text x="157.5" y="195" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#2b6cb0" text-anchor="middle" font-weight="normal">Z → 1</text>
+<rect x="165" y="95" width="100" height="46" rx="4" fill="#f7fafc" stroke="#2d3748"/>
+<text x="215.0" y="114" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#2d3748" text-anchor="middle" font-weight="bold">block 1</text>
+<text x="215.0" y="132" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#2d3748" text-anchor="middle" font-weight="normal">r1=0  z=1</text>
+<line x1="272.5" y1="145" x2="272.5" y2="175" stroke="#2b6cb0" stroke-width="2"/>
+<polygon points="267.5,170 277.5,170 272.5,178" fill="#2b6cb0"/>
+<text x="272.5" y="195" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#2b6cb0" text-anchor="middle" font-weight="normal">Z → 2</text>
+<rect x="280" y="95" width="100" height="46" rx="4" fill="#f7fafc" stroke="#2d3748"/>
+<text x="330.0" y="114" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#2d3748" text-anchor="middle" font-weight="bold">block 2</text>
+<text x="330.0" y="132" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#2d3748" text-anchor="middle" font-weight="normal">r1=0  z=2</text>
+<line x1="387.5" y1="145" x2="387.5" y2="175" stroke="#2f855a" stroke-width="2"/>
+<polygon points="382.5,170 392.5,170 387.5,178" fill="#2f855a"/>
+<text x="387.5" y="195" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#2f855a" text-anchor="middle" font-weight="bold">no-op</text>
+<rect x="395" y="95" width="100" height="46" rx="4" fill="#f7fafc" stroke="#2d3748"/>
+<text x="445.0" y="114" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#2d3748" text-anchor="middle" font-weight="bold">block 3</text>
+<text x="445.0" y="132" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#2d3748" text-anchor="middle" font-weight="normal">r1=1  z=2</text>
+<line x1="502.5" y1="145" x2="502.5" y2="175" stroke="#2b6cb0" stroke-width="2"/>
+<polygon points="497.5,170 507.5,170 502.5,178" fill="#2b6cb0"/>
+<text x="502.5" y="195" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#2b6cb0" text-anchor="middle" font-weight="normal">Z → 1</text>
+<rect x="510" y="95" width="100" height="46" rx="4" fill="#f7fafc" stroke="#2d3748"/>
+<text x="560.0" y="114" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#2d3748" text-anchor="middle" font-weight="bold">block 4</text>
+<text x="560.0" y="132" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#2d3748" text-anchor="middle" font-weight="normal">r1=1  z=1</text>
+<line x1="617.5" y1="145" x2="617.5" y2="175" stroke="#2b6cb0" stroke-width="2"/>
+<polygon points="612.5,170 622.5,170 617.5,178" fill="#2b6cb0"/>
+<text x="617.5" y="195" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#2b6cb0" text-anchor="middle" font-weight="normal">Z → 0</text>
+<rect x="625" y="95" width="100" height="46" rx="4" fill="#f7fafc" stroke="#2d3748"/>
+<text x="675.0" y="114" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#2d3748" text-anchor="middle" font-weight="bold">block 5</text>
+<text x="675.0" y="132" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#2d3748" text-anchor="middle" font-weight="normal">r1=1  z=0</text>
+<text x="40" y="235" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#2d3748" text-anchor="start" font-weight="normal">Block key = hardware state + index on every loop but t.</text>
+<text x="40" y="257" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#2d3748" text-anchor="start" font-weight="normal">At the turnaround (blocks 2 → 3) the state is equal, so the transition sends nothing,</text>
+<text x="40" y="279" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#2d3748" text-anchor="start" font-weight="normal">but the blocks stay separate: still F frames each, R × Nz blocks, n_images_expected unchanged.</text>
+</svg>

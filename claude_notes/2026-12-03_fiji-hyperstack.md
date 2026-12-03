@@ -56,7 +56,10 @@ before `mdaacqdonefunction()`, which emits `mda_acq_done_signal` and so `mda.fin
 
 ### Reproduction / verification
 
-- `tests/test_fiji_hyperstack.py` (11 tests, ~10 s): plain `r1 > z > time` (pages read back with
+- `main` moved twice during the session (PR #29 arm-once, PR #30 snake loops); both were merged
+  into this branch. `test_glados_snake_plan_end_to_end` builds a real PR #30 `alternate=("z",)`
+  plan and patches what Glados' coordinates produce: `index (virtual stack)`, z bottom -> top.
+- `tests/test_fiji_hyperstack.py` (12 tests, ~10 s): plain `r1 > z > time` (pages read back with
   tifffile in chain order, calibration tags, index unchanged, ndstorage still reads every frame);
   snake z; one axis, dropped frame and 4 axes (skipped, files byte-identical); undo byte-exact and
   re-run idempotent; header/description keys; multi-file split into whole stacks (patched per
