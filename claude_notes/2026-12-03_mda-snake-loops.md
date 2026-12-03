@@ -9,7 +9,8 @@
   `<name>_metadata.json`, a **Snake** column in the loop-order table, docs.
 - **Arm-once change:** a block is now keyed on hardware state *plus the non-time index*, so a
   turnaround is two F-frame blocks with a no-op transition instead of one merged 2F block.
-- **Branch** `feat/mda-alternate-loops`, stacked on `feat/mda-arm-once` (PR #29, not merged yet).
+- **Branch** `feat/mda-alternate-loops`, branched from `feat/mda-arm-once` (PR #29, merged to
+  `main` meanwhile, so the PR targets `main`).
 
 **Key figure:** `r1×2 > z×3 (snake) > t×4` on pymmcore-plus' demo camera with arm-once: **1**
 `startSequenceAcquisition(24)`, Z moves `-1 0 1 0 -1` (none at the turnaround), 24 frames with
@@ -95,4 +96,3 @@ greyed out on the outermost row, where it would do nothing.*
 - Not run on the rig, and not through a running Glados + MATLAB end to end.
 - Java backend untested (as for arm-once).
 - The web console (`api/static/console.js`) has no `alternate` field yet.
-- This branch must merge after PR #29 (arm-once).
