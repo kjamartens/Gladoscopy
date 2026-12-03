@@ -27,6 +27,7 @@ if 'glados_pycromanager' not in sys.modules and 'site-packages' not in __file__:
     sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
 
 import glados_pycromanager.Core.microscopeInterfaceLayer as MIL
+from glados_pycromanager.Core import arm_once
 import glados_pycromanager.GUI.napariGlados as napariGlados
 import glados_pycromanager.GUI.utils as utils
 from glados_pycromanager.Core.MDAGlados import MDAGlados
@@ -114,7 +115,7 @@ MMCORE_NDTIFF_FORMAT = 'ndtiff'
 NDTIFF_AXIS_NAMES = {'t': 'time', 'c': 'channel', 'z': 'z', 'p': 'position'}
 
 
-def mmcore_output_path(shared_data, savefolder, savename):
+def mmcore_output_path(shared_data, savefolder, savename, fmt=None):
     """Where pymmcore-plus should write this MDA, or None to acquire unsaved.
 
     The `MMCORE_PLUS` MDA branch used to ignore the user's Storage folder
@@ -132,9 +133,11 @@ def mmcore_output_path(shared_data, savefolder, savename):
     `<name>_1` directory for 'ndtiff', which `run_mda` never sees.
 
     Returns None when the user set no Storage folder, or chose 'none', so
-    "acquire without saving" stays reachable.
+    "acquire without saving" stays reachable. `fmt` overrides the configured
+    format (the pycromanager backends' arm-once path always writes NDTiff).
     """
-    fmt = getattr(shared_data.config.mda_config, 'mmcore_save_format', 'ome-zarr')
+    if fmt is None:
+        fmt = getattr(shared_data.config.mda_config, 'mmcore_save_format', 'ome-zarr')
     is_ndtiff = fmt == MMCORE_NDTIFF_FORMAT
     suffix = '' if is_ndtiff else MMCORE_SAVE_SUFFIXES.get(fmt)
     if suffix is None or not savefolder:
@@ -219,9 +222,10 @@ def _camera_dtype(shared_data):
     """numpy dtype of one camera pixel (uint8 for 8-bit cameras, else uint16).
 
     Falls back to uint16 -- the common case -- if the core cannot be asked.
+    Through MIL, so the pycromanager backends (snake_case cores) answer too.
     """
     try:
-        bytes_per_pixel = shared_data.MILcore.core.getBytesPerPixel()
+        bytes_per_pixel = shared_data.MILcore.get_bytes_per_pixel()
         return np.uint8 if bytes_per_pixel <= 1 else np.uint16
     except Exception as exc:
         logging.debug('_camera_dtype: falling back to uint16 (%s)', exc)
@@ -1834,7 +1838,6 @@ class napariHandler:
     def _open_ndtiff_store(self, path):
         """Open this acquisition's NDTiff archive before run_mda() starts (T-D8)."""
         self._finish_ndtiff_store()  # never leave a previous store half-open
-        core = self.shared_data.MILcore.core
         # See the matching comment in _preinit_mda_zarr: use MIL's get_roi()-derived
         # accessors, not raw core.getImageWidth()/getImageHeight(), which on some
         # real cameras report the unbinned sensor ROI rather than the actual frame
@@ -1843,7 +1846,7 @@ class napariHandler:
         # reason to keep the same stale read in two places.
         frame_nbytes = (int(self.shared_data.MILcore.get_image_width())
                          * int(self.shared_data.MILcore.get_image_height())
-                         * int(core.getBytesPerPixel()))
+                         * int(self.shared_data.MILcore.get_bytes_per_pixel()))
         recorder = getattr(self, '_metadata_recorder', None)
         dataset, writer = open_ndtiff_store(
             path, frame_nbytes, summary_metadata=getattr(recorder, 'summary', None))
@@ -2369,37 +2372,14 @@ class napariHandler:
                         #and run_mda() gets no output of its own.
                         ndtiff_output = output_path is not None and getattr(
                             shared_data.config.mda_config, 'mmcore_save_format', '') == MMCORE_NDTIFF_FORMAT
-                        self._begin_metadata_recording(output_path is not None, output_path)
-                        if ndtiff_output:
-                            self._open_ndtiff_store(output_path)
-
-                        #Frame-ring consumer first — see the live-mode branch above. On the
-                        #multiDstack path the consumer also writes every frame into zarr, where
-                        #a dropped frame is a permanently black slice, so it gets the deep ring.
-                        self._start_frame_ring_consumer(
-                            needs_every_frame=self.shared_data.config.mda_config.vis_method == 'multiDstack')
+                        #Metadata recorder, NDTiff archive, frame-ring consumer, the
+                        #pre-created zarr store and layer, and what mda.armed reports.
+                        self._begin_glados_frame_pipeline(output_path, ndtiff_output)
                         #Connect the live update to this upcoming MDA
                         connected_callback = _connect_mda_signal_direct(self.shared_data.MILcore.core.mda.events.frameReady, self.grab_image_liveVis_PyMMCore)
                         connected_callback_finishedAcq = _connect_mda_signal_direct(self.shared_data.MILcore.core.mda.events.sequenceFinished, self.PyMMCore_finishedAcqCallback)
                         connected_callback_cancelledAcq = _connect_mda_signal_direct(self.shared_data.MILcore.core.mda.events.sequenceCanceled, self.PyMMCore_cancelledAcqCallback)
                         connected_callback_startedAcq = _connect_mda_signal_direct(self.shared_data.MILcore.core.mda.events.sequenceStarted, self.PyMMCore_startedAcqCallback)
-                        # Pre-create zarr so frameReady callbacks can write immediately.
-                        # Without this, on fast cameras all frames arrive before the vis
-                        # worker creates the zarr, leaving every slice as zeros (black).
-                        if self.shared_data.config.mda_config.vis_method == 'multiDstack':
-                            self._preinit_mda_zarr(shared_data)
-                            #And the plan-shaped layer, named as requested (like the
-                            #pycromanager backends build it at Acquire), before run_mda():
-                            #layer-based API clients wait for it, and an externally
-                            #triggered MDA has no first frame to build it from.
-                            if shared_data.newestLayerName:
-                                _precreate_mda_layer(
-                                    shared_data, shared_data.newestLayerName,
-                                    getattr(shared_data, '_mdaLayerColorMap', 'gray') or 'gray',
-                                    wait=True)
-                        #What mda.armed will report (engine: GUI_napari.register_resilient_mmcore_mda_engine)
-                        from glados_pycromanager.api.mda_armed import prepare_expected
-                        prepare_expected(shared_data, output_path)
                         #Get the MDA plan
                         #A plain useq.MDASequence, or the event list of an MDAPlan
                         #(repeat loops, Core/mda_plan.py).
@@ -2433,18 +2413,19 @@ class napariHandler:
                         #the ring — the multiDstack finalisation pass below must not run while
                         #frames are still pending a zarr write.
                         self.shared_data.MILcore.core.mda.events.frameReady.disconnect(connected_callback)
-                        self._stop_frame_ring_consumer()
                         #frameReady is disconnected, so nothing submits any more: drain
-                        #and finish the archive before anything reports or reads it.
-                        self._finish_ndtiff_store()
-                        #Fiji hyperstack: the files are closed, mda.finished not yet sent
-                        if ndtiff_output:
-                            self._apply_fiji_hyperstack(output_path)
-                        self._finish_metadata_recording(output_path)
+                        #the ring, finish the archive and the metadata side-car files.
+                        self._end_glados_frame_pipeline(output_path)
                         self.shared_data.MILcore.core.mda.events.sequenceStarted.disconnect(connected_callback_startedAcq)
                         self.shared_data.MILcore.core.mda.events.sequenceFinished.disconnect(connected_callback_finishedAcq)
                         self.shared_data.MILcore.core.mda.events.sequenceCanceled.disconnect(connected_callback_cancelledAcq)
                         logging.info("Finished MDA!")
+                    elif arm_once.requested(self.shared_data):
+                        #Pycromanager backend, arm-once: their engines re-arm the camera
+                        #per z-plane, so Glados drives one camera sequence itself
+                        #(Core/arm_once.py) and feeds the PyMMCorePlus frame pipeline.
+                        acq = None
+                        self._run_arm_once_mda(savefolder, savename)
                     else: #Pycromanager backend, either JAVA or Python
                         from pycromanager import Acquisition
                         acq_kwargs = dict(directory=savefolder, name=savename,
@@ -2503,6 +2484,121 @@ class napariHandler:
             if not mda_done_reported:
                 self._report_failed_mda(parent)
             self._worker_stopped_event.set()
+
+    def _begin_glados_frame_pipeline(self, output_path, ndtiff_output):
+        """Everything an MDA whose frames Glados receives one by one needs before the
+        camera starts: the "Store metadata" recorder, the NDTiff archive (when
+        `ndtiff_output`), the frame-ring consumer, the multiDstack zarr store and layer,
+        and what ``mda.armed`` will report. Shared by the PyMMCorePlus branch and the
+        pycromanager arm-once path; `_end_glados_frame_pipeline` undoes it.
+        """
+        shared_data = self.shared_data
+        multi_d = shared_data.config.mda_config.vis_method == 'multiDstack'
+        self._begin_metadata_recording(output_path is not None, output_path)
+        if ndtiff_output:
+            self._open_ndtiff_store(output_path)
+        #Frame-ring consumer first -- see the live-mode branch. On the multiDstack
+        #path the consumer also writes every frame into zarr, where a dropped frame
+        #is a permanently black slice, so it gets the deep ring.
+        self._start_frame_ring_consumer(needs_every_frame=multi_d)
+        # Pre-create zarr so frame callbacks can write immediately. Without this, on
+        # fast cameras all frames arrive before the vis worker creates the zarr,
+        # leaving every slice as zeros (black).
+        if multi_d:
+            self._preinit_mda_zarr(shared_data)
+            #And the plan-shaped layer, named as requested, before the camera starts:
+            #layer-based API clients wait for it, and an externally triggered MDA
+            #has no first frame to build it from.
+            if shared_data.newestLayerName:
+                _precreate_mda_layer(
+                    shared_data, shared_data.newestLayerName,
+                    getattr(shared_data, '_mdaLayerColorMap', 'gray') or 'gray',
+                    wait=True)
+        #What mda.armed will report (engine: GUI_napari.register_resilient_mmcore_mda_engine)
+        from glados_pycromanager.api.mda_armed import prepare_expected
+        prepare_expected(shared_data, output_path)
+
+    def _end_glados_frame_pipeline(self, output_path):
+        """Drain the ring (the multiDstack finalisation must not run with zarr writes
+        pending), then finish the NDTiff archive, make it a Fiji hyperstack and write the metadata
+        side-car files.
+        Call once nothing submits frames any more."""
+        had_ndtiff = getattr(self, '_ndtiff_dataset', None) is not None
+        self._stop_frame_ring_consumer()
+        self._finish_ndtiff_store()
+        #Fiji hyperstack: the files are closed, mda.finished not yet sent
+        if had_ndtiff:
+            self._apply_fiji_hyperstack(output_path)
+        self._finish_metadata_recording(output_path)
+
+    def _run_arm_once_mda(self, savefolder, savename):
+        """The current plan as **one** camera sequence, on a pycromanager backend.
+
+        pycromanager's engines (Python and AcqEngJ) stop and re-arm the camera for
+        every z-plane, and an externally triggered acquisition loses the triggers that
+        land in between (Core/arm_once.py). Here Glados drives the camera through MIL
+        instead: the first block's state and the exposure are applied and waited for,
+        the camera is armed once for every frame of the plan (``mda.armed`` right
+        after), and each later block's Z / XY / channel / properties are set while it
+        stays armed. Frames go through the same pipeline as PyMMCorePlus frames
+        (`grab_image_liveVis_PyMMCore`: NDTiff written by Glados, frame ring, zarr,
+        metadata recorder), with pymmcore-plus-shaped metadata.
+
+        Runs on this acquisition worker thread, not the MicroscopeService owner
+        thread: its streaming loop serves queued requests between pulls, and one slow
+        request would delay a block's Z move. MIL's `_hw_lock` serialises it with
+        every other caller. `_mdaModeAcqData` stays None, so a Stop
+        (`MDAGlados.cancel_mda`) stops the camera sequence and sets the cancel flag,
+        which the loop polls. Returns the loop's `ArmOnceStats` (None if not run).
+        """
+        from time import perf_counter
+        from glados_pycromanager.Core.mda_plan import plan_events
+        from glados_pycromanager.api.mda_armed import publish_mda_armed
+        shared_data = self.shared_data
+        mil = shared_data.MILcore
+        shared_data._mdaModeAcqData = None
+        schedule = arm_once.ArmOnceSchedule.from_events(
+            plan_events(shared_data._mdaModeParams_useq))
+        n_channels = mil.get_number_of_camera_channels()
+        if n_channels > 1:
+            logging.error('arm-once needs a single-channel camera; this one has %d '
+                          'channels. Nothing acquired.', n_channels)
+            return None
+        output_path = mmcore_output_path(shared_data, savefolder, savename,
+                                         fmt=MMCORE_NDTIFF_FORMAT)
+        shared_data.mdaSavedPath = str(output_path) if output_path else None
+        if output_path is None:
+            logging.warning('arm-once MDA will not be saved (no Storage folder set)')
+        else:
+            logging.info('arm-once MDA will be saved to %s', output_path)
+        self._begin_glados_frame_pipeline(output_path, output_path is not None)
+        stats = arm_once.ArmOnceStats()
+        shared_data._mdaArmOnceStats = stats
+        try:
+            if getattr(shared_data, '_mdaCancelRequested', False):
+                logging.info('MDA cancelled before it started acquiring')
+                return stats
+            hw = arm_once.MILArmOnceHardware(mil)
+            hw.apply_initial_state(schedule)
+            exposure_ms = schedule.exposure
+            if exposure_ms is None:
+                exposure_ms = mil.get_exposure()
+            pixel_size_um = getattr(shared_data, 'hw_pixel_size_um', None)
+            t0 = perf_counter()
+            for frame in arm_once.run_arm_once(
+                    schedule, hw,
+                    trigger_timeout_s=arm_once.trigger_timeout_s(shared_data),
+                    cancelled=arm_once.cancel_requested(shared_data),
+                    on_started=lambda: publish_mda_armed(shared_data),
+                    stats=stats):
+                if frame is None:
+                    continue  # never arrived; the loop logged how many
+                metadata = arm_once.frame_metadata(
+                    frame, t0=t0, exposure_ms=exposure_ms, pixel_size_um=pixel_size_um)
+                self.grab_image_liveVis_PyMMCore(frame.image, frame.event, metadata)
+        finally:
+            self._end_glados_frame_pipeline(output_path)
+        return stats
 
     def _run_pycromanager_mda(self, Acquisition, acq_kwargs):
         """Run the current MDA plan as one pycromanager `Acquisition`; returns it.
@@ -3015,6 +3111,7 @@ class dockWidget_MDA(dockWidgets):
                             loop_order = mdaInfo.get('loop_order'),
                             repeats = mdaInfo.get('repeats'),
                             store_metadata = mdaInfo.get('store_metadata', True),
+                            arm_once = mdaInfo.get('arm_once', False),
                             GUI_show_exposure = mdaInfo['GUI_show_exposure'], 
                             GUI_show_xy = mdaInfo['GUI_show_xy'], 
                             GUI_show_z = mdaInfo['GUI_show_z'], 

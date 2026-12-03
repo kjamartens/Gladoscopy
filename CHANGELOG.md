@@ -17,6 +17,13 @@ Changes since May 2026. Design notes and per-step decisions from this period are
   changing the pixels, the metadata or `NDTiff.index`, and reversibly. On by default; see
   *User guide → Multi-D acquisition → Opening an NDTiff acquisition in Fiji*. API capability
   `mda.fiji_hyperstack`; `mda.finished` carries the outcome.
+- **Arm camera once (external trigger)** for Multi-D acquisition: the whole plan runs as one
+  camera sequence, and Z / XY / channel change between trigger blocks while the camera stays
+  armed. Without it, every backend re-armed the camera per z-plane, and a free-running trigger
+  (e.g. a DAQ waveform) lost the pulses that fell in that 60–140 ms gap. The frames were then
+  silently mislabelled, and the run hung for 60 s waiting for its last block. All three backends.
+  It is a checkbox in the Storage section and `arm_once` on `POST /mda` (Python, MATLAB and web
+  clients).
 - **Repeat loops in Multi-D acquisition**: the order dropdown is now a **Loop order** table in
   which you can add any number of counted repeats and place them anywhere among the dimensions,
   for example "the z-stack 10 times at each position, the tour of positions 3 times". Each repeat

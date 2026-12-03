@@ -327,6 +327,40 @@ checkbox otherwise reads/writes the backend-appropriate config field
 matching `register_resilient_*` function on toggle
 (`_onZWaitForSettleToggled`) — no app restart needed for either backend.
 
+**Arm-once MDA (2026-12-03): the structural fix for triggered z-stacks.** The z-settle
+options above only shrink the per-z-plane deaf window; they do not remove it. Every engine still
+stops and re-arms the camera per burst. On the cryoNano Kinetix, the gap from a block's last
+trigger to the next `startSequenceAcquisition` measured 60-137 ms: about 48 ms setup, plus
+popping the backlog under GIL contention. A DAQ with 120-140 ms z-gaps therefore lost block
+starts. The frames were then silently labelled one block off, and the last burst hung for
+`timeout_first_frame`.
+- `Core/arm_once.py` (no Qt) holds `ArmOnceSchedule` (blocks = runs of equal
+  `HardwareState`), `arm_once_problems(plan)`, the `run_arm_once` generator and
+  `MILArmOnceHardware`.
+  - `arm_once_problems` refuses any Time or repeat interval, mixed exposures, autofocus/SLM/ROI.
+  - `run_arm_once` makes one `start(N)` call. It applies a block's transition once
+    `popped + remaining` reaches the block start, i.e. **before the backlog is popped**. It
+    polls `_mdaCancelRequested` and yields `None` for missing frames after
+    `trigger_timeout_s`.
+- Opt-in per run via `shared_data._mdaArmOnce`. It is set by `start_mda(arm_once=)` and
+  `MDA_acq_from_Node`, and reset by `_reset_mda_cancel_state`.
+- **PyMMCorePlus:** `ArmedPublishingMDAEngine`'s `event_iterator` yields one `ArmOnceEvent`
+  (a `SequencedEvent` subclass), and `exec_event` drives the loop through the engine's own
+  setters.
+- **pycromanager backends:** `napariHandler._run_arm_once_mda` bypasses `Acquisition`. It drives
+  MIL and feeds `grab_image_liveVis_PyMMCore` with pymmcore-plus-shaped metadata
+  (`arm_once.frame_metadata`). It always writes NDTiff, through the pipeline helpers it shares
+  with the PyMMCorePlus branch: `_begin_glados_frame_pipeline` / `_end_glados_frame_pipeline`.
+  - It runs on the acquisition worker, **not** the MicroscopeService owner thread, whose
+    request draining would delay Z moves.
+  - Java is untested.
+- `_camera_dtype` / `_open_ndtiff_store` now go through `MIL.get_bytes_per_pixel()`; the raw
+  `core.getBytesPerPixel()` always fell back on pycromanager cores.
+- Panel `armOnceCheckbox` (attribute `arm_once`, greys out the Z-settle box); API
+  `arm_once`/`trigger_timeout_s`; hidden `MDAConfig.arm_once_trigger_timeout_s`.
+- Tests: `test_arm_once_schedule.py`, `test_arm_once_loop.py`, `test_arm_once_real_cores.py`
+  (slow; demo core + `C:\Program Files\Micro-Manager-2.0`).
+
 **Stopping a pycromanager-backend MDA (2026-12-01).** Stop → `MDAGlados.cancel_mda`
 sets `_mdaCancelRequested`, then `acq.abort()` **and** `acq.mark_finished()`: pycromanager's
 `abort()` clears the Acquisition's event queue, sentinel included, so a Stop before its event
@@ -624,9 +658,10 @@ and the index stay byte-identical (ndtiff readers ignore bytes 4-7).
   Open stops at the first backwards IFD; `order` is then `"index (virtual stack)"`.
 - Multi-file datasets: each file is patched for its own images if they are whole stacks or
   whole planes, else that file is skipped.
-- **When:** `napariHandler._apply_fiji_hyperstack` runs after `_finish_ndtiff_store`
-  (MMCORE_PLUS, ndtiff format only) or after `_run_pycromanager_mda` returns (pycromanager,
-  `acq.get_dataset().path`), and **before** `_finish_metadata_recording` (it adds
+- **When:** `napariHandler._apply_fiji_hyperstack` runs inside `_end_glados_frame_pipeline`
+  after `_finish_ndtiff_store`, only if a Glados NDTiff store was open (MMCORE_PLUS ndtiff
+  saves and the pycromanager arm-once path), or after `_run_pycromanager_mda` returns
+  (pycromanager engine, `acq.get_dataset().path`), and **before** `_finish_metadata_recording` (it adds
   `fiji_hyperstack` to the summary) and before `mdaacqdonefunction()` (= `mda.finished`,
   which MATLAB checks immediately). Never raises. Setting: `MDAConfig.fiji_hyperstack`
   (checkbox, default on). Result: `shared_data.mdaFijiHyperstack` (reset in

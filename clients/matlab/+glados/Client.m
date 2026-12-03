@@ -278,6 +278,13 @@ classdef Client < handle
             %     'loop_order'     cell array, outermost loop first: {'r2','p','r1','z','t'}
             %     'store_metadata' logical (default true): write <name>_metadata.json and
             %                      <name>_frames.csv next to a saved acquisition
+            %     'arm_once'       logical (default false): externally triggered camera.
+            %                      Arms the camera ONCE for the whole plan and moves Z/XY/
+            %                      channel between trigger blocks while it stays armed, so
+            %                      no trigger is lost to a re-arm. All intervals must be 0
+            %                      (the trigger sets the timing); one exposure for all frames.
+            %     'trigger_timeout_s'  seconds without a frame before the run ends with
+            %                      what it has (default 60)
             %   Example: g.runMda(seq, 'C:\data', 'run', 'MDA', 'repeats', struct('r1', 3), ...
             %                     'loop_order', {{'r1','z','t'}});
             %   For hardware triggers, first wait for waitFor('mda.armed'): the event's data
@@ -306,6 +313,10 @@ classdef Client < handle
                         body.loop_order = value;
                     case 'store_metadata'
                         body.store_metadata = logical(value);
+                    case 'arm_once'
+                        body.arm_once = logical(value);
+                    case 'trigger_timeout_s'
+                        body.trigger_timeout_s = double(value);
                     otherwise
                         error('glados:runMda', 'Unknown option "%s".', varargin{k});
                 end

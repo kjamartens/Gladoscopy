@@ -115,6 +115,7 @@ def MDAGlados_plugin(parent):
                         loop_order = mdaInfo.get('loop_order'),
                         repeats = mdaInfo.get('repeats'),
                         store_metadata = mdaInfo.get('store_metadata', True),
+                        arm_once = mdaInfo.get('arm_once', False),
                         GUI_show_exposure = mdaInfo['GUI_show_exposure'], 
                         GUI_show_xy = mdaInfo['GUI_show_xy'], 
                         GUI_show_z = mdaInfo['GUI_show_z'], 

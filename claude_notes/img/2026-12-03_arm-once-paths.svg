@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 440" width="900" height="440" font-family="Segoe UI, Arial, sans-serif">
+  <rect x="0" y="0" width="900" height="440" fill="#ffffff"/>
+  <text x="20" y="32" font-size="18" font-weight="bold" fill="#2d3748">Where arm-once plugs in, per backend</text>
+
+  <!-- entry -->
+  <rect x="300" y="52" width="300" height="56" rx="6" fill="#ebf4ff" stroke="#2b6cb0"/>
+  <text x="315" y="76" font-size="14" fill="#2b6cb0">MDA panel checkbox / API arm_once</text>
+  <text x="315" y="97" font-size="13" fill="#2d3748">start_mda → shared_data._mdaArmOnce</text>
+
+  <!-- arrows down -->
+  <rect x="245" y="108" width="2" height="34" fill="#4a5568"/>
+  <polygon points="246,150 240,140 252,140" fill="#4a5568"/>
+  <rect x="655" y="108" width="2" height="34" fill="#4a5568"/>
+  <polygon points="656,150 650,140 662,140" fill="#4a5568"/>
+  <rect x="245" y="107" width="412" height="2" fill="#4a5568"/>
+
+  <!-- PyMMCorePlus -->
+  <rect x="40" y="152" width="410" height="110" rx="6" fill="#f7fafc" stroke="#718096"/>
+  <text x="55" y="176" font-size="15" font-weight="bold" fill="#2d3748">PyMMCorePlus (GUI_napari.py)</text>
+  <text x="55" y="199" font-size="13" fill="#2d3748">ArmedPublishingMDAEngine.event_iterator</text>
+  <text x="55" y="218" font-size="13" fill="#2d3748">  yields ONE ArmOnceEvent (all events)</text>
+  <text x="55" y="237" font-size="13" fill="#2d3748">exec_event → loop with _MMCoreArmOnceHardware</text>
+  <text x="55" y="256" font-size="13" fill="#2d3748">  (engine's own setters); runner emits frameReady</text>
+
+  <!-- pycromanager -->
+  <rect x="470" y="152" width="410" height="110" rx="6" fill="#f7fafc" stroke="#718096"/>
+  <text x="485" y="176" font-size="15" font-weight="bold" fill="#2d3748">pycromanager Python / Java (napariGlados.py)</text>
+  <text x="485" y="199" font-size="13" fill="#2d3748">_run_arm_once_mda instead of Acquisition</text>
+  <text x="485" y="218" font-size="13" fill="#2d3748">loop with MILArmOnceHardware (MIL calls)</text>
+  <text x="485" y="237" font-size="13" fill="#2d3748">frame_metadata → grab_image_liveVis_PyMMCore</text>
+  <text x="485" y="256" font-size="13" fill="#b7791f">Java: same code path, untested</text>
+
+  <!-- arrows to loop -->
+  <rect x="245" y="262" width="2" height="30" fill="#4a5568"/>
+  <polygon points="246,300 240,290 252,290" fill="#4a5568"/>
+  <rect x="655" y="262" width="2" height="30" fill="#4a5568"/>
+  <polygon points="656,300 650,290 662,290" fill="#4a5568"/>
+
+  <!-- shared loop -->
+  <rect x="40" y="302" width="840" height="122" rx="6" fill="#f0fff4" stroke="#2f855a"/>
+  <text x="55" y="326" font-size="15" font-weight="bold" fill="#2f855a">Core/arm_once.py: run_arm_once(schedule, hw) (no Qt, unit-tested with a fake camera)</text>
+  <text x="55" y="350" font-size="13" fill="#2d3748">1. hw.start(N) once  →  publish mda.armed</text>
+  <text x="55" y="370" font-size="13" fill="#2d3748">2. loop: if popped + remaining ≥ next block start → apply_transition (Z first, then XY, channel, properties)</text>
+  <text x="55" y="390" font-size="13" fill="#2d3748">3. pop one frame → yield (frame i, event i)  ·  stop on cancel / trigger_timeout_s; missing frames → None</text>
+  <text x="55" y="408" font-size="13" fill="#4a5568">Same frame pipeline downstream on both: NDTiff writer, frame ring, zarr, metadata recorder.</text>
+</svg>

@@ -44,7 +44,10 @@ A re-run on a file that already carries `ndtiff_ifd0` undoes first, so it is byt
 *The patch sits between closing the files and the metadata side-car, so the json records it, and
 before `mdaacqdonefunction()`, which emits `mda_acq_done_signal` and so `mda.finished`.*
 
-- MMCORE_PLUS: after `_finish_ndtiff_store()`, only for the `ndtiff` save format.
+- Glados-written NDTiff: in `_end_glados_frame_pipeline`, after `_finish_ndtiff_store()`, when a
+  store was open. That covers MMCORE_PLUS `ndtiff` saves and PR #29's pycromanager arm-once path
+  (merged into this branch from `main`; the first version of this change called it inline in
+  the MMCORE_PLUS branch).
 - pycromanager (Python and Java): after `_run_pycromanager_mda` returns, on
   `acq.get_dataset().path`. `get_dataset()` used to be called there only with Store metadata on;
   it is now always called, in a `try`.

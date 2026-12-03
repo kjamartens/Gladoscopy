@@ -251,7 +251,8 @@ class GladosClient:
                 layer_name: str | None = "MDA", exposure_ms: float | None = None,
                 focus_device: str | None = None, stop_live: bool = True,
                 repeats: dict | None = None, loop_order: list | None = None,
-                store_metadata: bool = True) -> dict:
+                store_metadata: bool = True, arm_once: bool = False,
+                trigger_timeout_s: float | None = None) -> dict:
         """Start an MDA from a useq-schema sequence (dict, or a `useq.MDASequence`).
 
         `repeats` adds counted repeat loops: ``{"r1": 10}`` or
@@ -262,12 +263,20 @@ class GladosClient:
         `store_metadata` (saved runs) writes ``<name>_metadata.json`` and
         ``<name>_frames.csv`` into the dataset folder; read them with
         `last_acquisition_metadata`.
+        `arm_once` (externally triggered camera) arms the camera once for the whole
+        plan and moves Z / XY / channel between trigger blocks while it stays armed;
+        wait for ``mda.armed`` before triggering. All intervals must be 0.
+        `trigger_timeout_s` is how long it waits for the next trigger.
         """
         if hasattr(sequence, "model_dump"):
             sequence = sequence.model_dump(mode="json", exclude_unset=True)
         body = {"sequence": sequence, "layer_name": layer_name, "exposure_ms": exposure_ms,
                 "focus_device": focus_device, "stop_live": stop_live,
                 "store_metadata": bool(store_metadata)}
+        if arm_once:
+            body["arm_once"] = True
+        if trigger_timeout_s is not None:
+            body["trigger_timeout_s"] = float(trigger_timeout_s)
         if repeats:
             body["repeats"] = {key: (dict(value) if isinstance(value, dict) else {"count": int(value)})
                                for key, value in repeats.items()}

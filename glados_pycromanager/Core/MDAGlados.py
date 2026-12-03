@@ -490,7 +490,7 @@ def claim_mda_done_signal(shared_data, slot):
 
 def start_mda(shared_data, events, useq_sequence, save_loc, layer_name=None, *,
               done_slot=None, active_object=None, acquisition_id=None,
-              store_metadata=True):
+              store_metadata=True, arm_once=False, trigger_timeout_s=None):
     """Hand an MDA plan to the acquisition machinery and start it. GUI thread.
 
     The part of starting an MDA that does not depend on the MDA panel: where to
@@ -509,12 +509,19 @@ def start_mda(shared_data, events, useq_sequence, save_loc, layer_name=None, *,
             a fresh one when None (`api.mda_armed.begin_mda_run`).
         store_metadata: record per-frame metadata and write the side-car files
             (`Core/acquisition_metadata.py`).
+        arm_once: acquire the whole plan as one camera sequence, for an
+            externally triggered camera (`Core/arm_once.py`). The caller refuses
+            plans `arm_once_problems` objects to.
+        trigger_timeout_s: arm-once only; seconds to wait for the next trigger
+            (None: `MDAConfig.arm_once_trigger_timeout_s`).
 
     `useq_sequence` (and `events`) may be an `MDAPlan` (repeat loops) instead of a
     `useq.MDASequence`.
     """
     _reset_mda_cancel_state(shared_data)
     shared_data._mdaStoreMetadata = bool(store_metadata)
+    shared_data._mdaArmOnce = bool(arm_once)
+    shared_data._mdaTriggerTimeoutS = trigger_timeout_s
     shared_data._mdaModeSaveLoc = list(save_loc)
     shared_data._mdaModeParams = events
     shared_data._mdaModeParams_useq = useq_sequence
@@ -530,7 +537,7 @@ def start_mda(shared_data, events, useq_sequence, save_loc, layer_name=None, *,
         publish(shared_data, 'mda', 'started', id=run_id, layer_name=layer_name,
                 save_folder=save_loc[0], save_name=save_loc[1],
                 loop_order=plan_to_dict(useq_sequence)['loop_order'],
-                store_metadata=bool(store_metadata))
+                store_metadata=bool(store_metadata), arm_once=bool(arm_once))
     except ImportError:
         pass
     shared_data.mdaMode = True
@@ -552,6 +559,10 @@ def _reset_mda_cancel_state(shared_data) -> None:
     shared_data._mdaModeAcqData = None
     shared_data.mdaMetadataPaths = None
     shared_data.mdaFijiHyperstack = None
+    # Per-run options: each start site sets the ones it uses after this.
+    shared_data._mdaArmOnce = False
+    shared_data._mdaTriggerTimeoutS = None
+    shared_data._mdaArmOnceStats = None
 
 
 def cancel_mda(shared_data) -> bool:
@@ -688,7 +699,8 @@ class MDAGlados(CustomMainWindow):
                 node = None,
                 loop_order: list | None = None,
                 repeats: dict | None = None,
-                store_metadata: bool = True):
+                store_metadata: bool = True,
+                arm_once: bool = False):
         """
         Initializes the MDAGlados class with the provided parameters.
         
@@ -768,6 +780,8 @@ class MDAGlados(CustomMainWindow):
         self.repeats = {str(k): dict(v) for k, v in dict(repeats or {}).items()}
         self.loop_order = list(loop_order) if loop_order else list(order or '')
         self.store_metadata = bool(store_metadata)
+        # One camera sequence for the whole plan (externally triggered camera): Core/arm_once.py
+        self.arm_once = bool(arm_once)
         self.plan_problems = []
         self.exposure_ms = exposure_ms
         self.exposure_s_or_ms = exposure_s_or_ms
@@ -967,6 +981,19 @@ class MDAGlados(CustomMainWindow):
             "snapshot of all device properties:\ninside the dataset where possible, and "
             "always as <name>_metadata.json and <name>_frames.csv in the acquisition's folder.")
         self.storeMetadataCheckbox.stateChanged.connect(lambda: self.scheduleMDAEventsUpdate())
+        # Arm-once (Core/arm_once.py): one camera sequence for the whole plan, for an
+        # externally triggered camera whose trigger keeps running through Z moves.
+        self.armOnceCheckbox = QCheckBox("Arm camera once (external trigger)")
+        self.armOnceCheckbox.setChecked(bool(self.arm_once))
+        self.armOnceCheckbox.setToolTip(
+            "Acquire the whole plan as one camera sequence: the camera is armed once for "
+            "every frame and stays armed while Z, XY and channel change between blocks.\n"
+            "Only for an externally triggered camera: the trigger sets all timing, so the "
+            "Time interval and repeat intervals must be 0, and every frame uses one exposure.\n"
+            "Without a trigger the camera free-runs through the stage moves. Never waits for "
+            "Z to settle; leave enough time between trigger blocks for the move.")
+        self.armOnceCheckbox.stateChanged.connect(lambda: self.scheduleMDAEventsUpdate())
+        self.armOnceCheckbox.toggled.connect(self._updateZSettleCheckboxForArmOnce)
         self.storageFolderEntry.textChanged.connect(lambda: self.scheduleMDAEventsUpdate())
         self.storageFolderEntry.editingFinished.connect(self.flushMDAEventsUpdate)
         self.storageFileNameEntry.textChanged.connect(lambda: self.scheduleMDAEventsUpdate())
@@ -1103,6 +1130,9 @@ class MDAGlados(CustomMainWindow):
                 "being captured while Z is still in motion.")
         self.z_waitForSettle_checkbox.setChecked(str(self._zWaitForSettleConfigValue(mi)) == 'True')
         self.z_waitForSettle_checkbox.toggled.connect(self._onZWaitForSettleToggled)
+        self._zSettleToolTip = self.z_waitForSettle_checkbox.toolTip()
+        self._zSettleEnabled = self.z_waitForSettle_checkbox.isEnabled()
+        self._updateZSettleCheckboxForArmOnce()
 
         zLayout = self.zGroupBox.body
         zLayout.add_row(self.z_oneDstageDropdownLabel, self.z_oneDstageDropdown)
@@ -1312,7 +1342,7 @@ class MDAGlados(CustomMainWindow):
         grid = self.storageGroupBox.body
         for widget in (self.storageFolderLabel, self.storageFolderEntry, self.storageFolderButton,
                        self.storageFileNameLabel, self.storageFileNameEntry,
-                       self.storeMetadataCheckbox):
+                       self.storeMetadataCheckbox, self.armOnceCheckbox):
             grid.removeWidget(widget)
         for col in range(6):
             grid.setColumnStretch(col, 0)
@@ -1323,11 +1353,13 @@ class MDAGlados(CustomMainWindow):
             grid.addWidget(self.storageFileNameLabel, 1, 0)
             grid.addWidget(self.storageFileNameEntry, 1, 1, 1, 2)
             grid.addWidget(self.storeMetadataCheckbox, 2, 0, 1, 3)
+            grid.addWidget(self.armOnceCheckbox, 3, 0, 1, 3)
             grid.setColumnStretch(1, 1)
         else:
             grid.addWidget(self.storageFileNameLabel, 0, 3)
             grid.addWidget(self.storageFileNameEntry, 0, 4)
             grid.addWidget(self.storeMetadataCheckbox, 0, 5)
+            grid.addWidget(self.armOnceCheckbox, 1, 0, 1, 6)
             grid.setColumnStretch(1, 3)
             grid.setColumnStretch(4, 1)
         self._storageBarLayout.setDirection(QBoxLayout.TopToBottom if stacked else QBoxLayout.LeftToRight)
@@ -1830,6 +1862,7 @@ class MDAGlados(CustomMainWindow):
         self.shared_data._mdaModeSaveLoc = [Evaled_storage_folder,Evaled_storage_file_name]
         _reset_mda_cancel_state(self.shared_data)
         self.shared_data._mdaStoreMetadata = bool(getattr(self, 'store_metadata', True))
+        self.shared_data._mdaArmOnce = bool(getattr(self, 'arm_once', False))
         #Set whether the napariviewer should (also) try to connect to the mda
         # self.shared_data._mdaModeNapariViewer = self.shared_data.napariViewer
         #Set the mda parameters
@@ -1882,7 +1915,8 @@ class MDAGlados(CustomMainWindow):
             saveLoc = ['','']
         start_mda(self.shared_data, self._mdaEventsForAcquisition(), self.mda_useq,
                   saveLoc, mdaLayerName, done_slot=self.MDA_acq_finished,
-                  active_object=self, store_metadata=self.store_metadata)
+                  active_object=self, store_metadata=self.store_metadata,
+                  arm_once=getattr(self, 'arm_once', False))
         logging.debug('ended setting mdamode params')
         
         if self.has_GUI:
@@ -1967,6 +2001,7 @@ class MDAGlados(CustomMainWindow):
         self.repeats = self.loopOrderTable.repeats()
         self.order = ''.join(token for token in self.loop_order if not is_repeat_key(token))
         self.store_metadata = self.storeMetadataCheckbox.isChecked()
+        self.arm_once = self.armOnceCheckbox.isChecked()
         
         if self.storageGroupBox.isEnabled():
             self.storage_folder = self.storageFolderEntry.text()
@@ -2141,8 +2176,12 @@ class MDAGlados(CustomMainWindow):
         if not pycro and getattr(self, 'storage_folder', None):
             save_format = getattr(getattr(getattr(self.shared_data, 'config', None), 'mda_config', None),
                                   'mmcore_save_format', None)
-        return plan_problems(getattr(self, 'mda_useq', None), pycromanager_backend=pycro,
-                             save_format=save_format)
+        problems = plan_problems(getattr(self, 'mda_useq', None), pycromanager_backend=pycro,
+                                 save_format=save_format)
+        if getattr(self, 'arm_once', False) and getattr(self, 'mda_useq', None) is not None:
+            from glados_pycromanager.Core.arm_once import arm_once_problems
+            problems = problems + arm_once_problems(self.mda_useq)
+        return problems
 
     def _showPlanSummary(self):
         """Refresh the loop table's counts and the summary / problem lines under it."""
@@ -2326,6 +2365,20 @@ class MDAGlados(CustomMainWindow):
         if mi == MIL.MicroscopeInstance.PYCROMANAGER_PYTHON:
             return getattr(self.shared_data.config.mda_config, 'pycromanager_wait_for_z_settle', 'False')
         return 'True'
+
+    def _updateZSettleCheckboxForArmOnce(self, *_):
+        """Arm-once never waits for Z: grey out the (global) Z-settle checkbox meanwhile."""
+        box = getattr(self, 'z_waitForSettle_checkbox', None)
+        arm = getattr(self, 'armOnceCheckbox', None)
+        if box is None or arm is None:
+            return
+        if arm.isChecked():
+            box.setEnabled(False)
+            box.setToolTip("Not used with \"Arm camera once\": the camera stays armed and "
+                           "Z moves between trigger blocks without waiting to settle.")
+        else:
+            box.setEnabled(getattr(self, '_zSettleEnabled', True))
+            box.setToolTip(getattr(self, '_zSettleToolTip', ''))
 
     def _onZWaitForSettleToggled(self, checked):
         """
