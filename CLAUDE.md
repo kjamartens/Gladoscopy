@@ -2077,6 +2077,14 @@ contributing — a `pymdownx.snippets` include of the root `CONTRIBUTING.md`), `
 
 Whenever you explore code in this repo and find a module, pattern, or behavior that isn't captured above, add a concise note to the relevant section here (or a new section if none fits) before finishing the task — don't wait to be asked. This applies any time it happens, not just during the optimization plan. Keep additions terse and factual (what/where/why-it-matters), matching the style already used above; prefer extending an existing bullet over adding a new subsection when the topic already has a home. The goal is for each session to leave this file slightly more complete than it found it, so future sessions ramp up faster.
 
+### Session notes (`claude_notes/`)
+
+Claude Code does **not** save anything to disk when a chat compacts, and it deletes transcripts after 30 days by default, so a session's story survives only if it is written down. At the end of every session that changed code or diagnosed a non-trivial problem (not for quick questions), write a note to `claude_notes/<YYYY-MM-DD>_<kebab-slug>.md` before the final wrap-up, without being asked. Long sessions get one note per topic, and a long session should write its note(s) before it hits compaction rather than after.
+- **Format** (copy `claude_notes/2026-10-28_reload-custom-nodes-rt-kwargs.md`): `# date — topic`; a short bullet summary (what was asked / bug confirmed / cause / fix / tests); then `## Details` (Reproduction, Changes, Tests) and `### Open items`.
+- **Content:** the story CLAUDE.md does not hold: the ask, user decisions and corrections, diagnosis, what was verified in the running app versus only reasoned or unit-tested, commit/branch/PR, and what was NOT done. Reference the relevant CLAUDE.md section instead of repeating it. Be terse and factual, with paths and function names in backticks. No secrets or tokens.
+- **Screenshots** go in `claude_notes/img/`, prefixed with the note's date.
+- Leave the note uncommitted unless the user asks, or it belongs in the same commit as the change it describes.
+
 ## Archived plans
 
 The 2026 optimization work (`claude_project.md`, `claude_throughput_project.md`,
