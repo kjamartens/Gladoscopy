@@ -276,6 +276,12 @@ classdef Client < handle
             %     'repeats'        struct of repeat loops, e.g. struct('r1', 10) or
             %                      struct('r1', struct('count', 10, 'interval_s', 5))
             %     'loop_order'     cell array, outermost loop first: {'r2','p','r1','z','t'}
+            %     'alternate'      loops that snake: char, string or cellstr, e.g. 'z' or
+            %                      {'z'}. On every other pass of the loops around it the
+            %                      loop runs in reverse (z: bottom-top, top-bottom, ...),
+            %                      with no move at a turnaround. Indices still name the
+            %                      position, so the data's z axis is the physical plane.
+            %                      Needs capability 'mda.alternate' (capabilities()).
             %     'store_metadata' logical (default true): write <name>_metadata.json and
             %                      <name>_frames.csv next to a saved acquisition
             %     'arm_once'       logical (default false): externally triggered camera.
@@ -286,7 +292,7 @@ classdef Client < handle
             %     'trigger_timeout_s'  seconds without a frame before the run ends with
             %                      what it has (default 60)
             %   Example: g.runMda(seq, 'C:\data', 'run', 'MDA', 'repeats', struct('r1', 3), ...
-            %                     'loop_order', {{'r1','z','t'}});
+            %                     'loop_order', {'r1','z','t'}, 'alternate', 'z');
             %   For hardware triggers, first wait for waitFor('mda.armed'): the event's data
             %   holds id, layer_name, save_path_expected and n_images_expected, and is
             %   published once the camera is ready for triggers (earlier ones are lost).
@@ -308,9 +314,9 @@ classdef Client < handle
                         end
                         body.repeats = value;
                     case 'loop_order'
-                        if ischar(value), value = {value}; end
-                        if numel(value) == 1, value = {value}; end  % keep a JSON array
-                        body.loop_order = value;
+                        body.loop_order = glados.Client.toNameList(value);
+                    case 'alternate'
+                        body.alternate = glados.Client.toNameList(value);
                     case 'store_metadata'
                         body.store_metadata = logical(value);
                     case 'arm_once'
@@ -441,6 +447,26 @@ classdef Client < handle
             end
             obj.PollTimer = [];
             obj.Listeners = struct('topic', {}, 'callback', {});
+        end
+    end
+
+    methods (Static, Hidden)
+        function c = toNameList(value)
+            %TONAMELIST  A row cellstr, which jsonencode always writes as a JSON list:
+            %   'z', "z", {'z'} -> ["z"]; {'r1','z','t'} or ["r1" "z" "t"] -> ["r1","z","t"].
+            %   A cell wrapped once more ({{'r1','z'}}, as struct() needs) is unwrapped.
+            if iscell(value) && numel(value) == 1 && iscell(value{1})
+                value = value{1};
+            end
+            if ischar(value)
+                c = {value};
+            elseif isstring(value)
+                c = cellstr(value(:)');
+            elseif iscellstr(value) || (iscell(value) && all(cellfun(@(v) ischar(v) || (isstring(v) && isscalar(v)), value)))
+                c = cellfun(@char, value(:)', 'UniformOutput', false);
+            else
+                error('glados:runMda', 'Expected a loop name or a list of loop names.');
+            end
         end
     end
 

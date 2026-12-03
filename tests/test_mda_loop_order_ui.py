@@ -267,3 +267,64 @@ def test_the_gui_acquire_passes_arm_once_to_start_mda(make_panel, monkeypatch):
     monkeypatch.setattr(panel, "_applyFocusDevice", lambda: None)
     panel.MDA_acq_from_GUI()
     assert calls and calls[0]["arm_once"] is True
+
+
+# ----------------------------------------------------- alternating ("snake") loops
+
+
+def test_the_snake_checkbox_marks_a_loop_alternating(table):
+    from PyQt5.QtCore import Qt
+
+    from glados_pycromanager.ui.widgets.loop_order_table import COLUMN_SNAKE
+
+    table.set_state(["r1", "z", "t"], {"r1": {"count": 3}})
+    fired = []
+    table.changed.connect(lambda: fired.append(1))
+    assert table.alternate() == []
+    assert not table.item(0, COLUMN_SNAKE).flags() & Qt.ItemIsEnabled, "outermost: nothing to alternate"
+    table.item(1, COLUMN_SNAKE).setCheckState(Qt.Checked)
+    assert table.alternate() == ["z"] and fired == [1]
+    table.selectRow(1)
+    table.moveDown()                      # the tick moves with its loop
+    assert table.loop_order() == ["r1", "t", "z"] and table.alternate() == ["z"]
+    assert table.item(2, COLUMN_SNAKE).checkState() == Qt.Checked
+    table.item(2, COLUMN_SNAKE).setCheckState(Qt.Unchecked)
+    assert table.alternate() == []
+
+
+def test_removing_a_snaking_repeat_drops_it_from_alternate(table):
+    table.set_state(["r2", "r1", "z"], {"r1": {"count": 2}, "r2": {"count": 2}}, ["r1", "z"])
+    assert table.alternate() == ["r1", "z"]
+    table.selectRow(1)
+    table.removeSelectedRepeat()
+    assert table.alternate() == ["z"]
+
+
+def test_the_panel_builds_a_snake_plan_and_stores_alternate(make_panel):
+    from PyQt5.QtCore import Qt
+
+    from glados_pycromanager.ui.widgets.loop_order_table import COLUMN_SNAKE
+
+    panel = make_panel(loop_order=["r1", "z", "t"], repeats={"r1": {"count": 3}})
+    panel.loopOrderTable.item(1, COLUMN_SNAKE).setCheckState(Qt.Checked)
+    panel.flushMDAEventsUpdate()
+    assert panel.alternate == ["z"]
+    assert is_plan(panel.mda_useq) and panel.mda_useq.alternate == ("z",)
+    assert panel.mda_useq.n_events == 3 * 3 * 4
+    assert "z×3 (snake)" in panel.planSummaryLabel.text()
+    assert json.loads(json.dumps(panel.alternate)) == ["z"]
+    assert "alternate" not in panel.storingExceptions
+
+
+def test_saved_alternate_comes_back(make_panel):
+    panel = make_panel(loop_order=["r1", "z", "t"], repeats={"r1": {"count": 2}}, alternate=["z"])
+    assert panel.loopOrderTable.alternate() == ["z"]
+    panel.get_MDA_events_from_GUI()
+    zs = [e.index["z"] for e in panel.mda_useq.events() if e.index["t"] == 0]
+    assert zs == [0, 1, 2, 2, 1, 0]
+
+
+def test_a_state_without_alternate_and_without_repeats_stays_a_plain_sequence(make_panel):
+    panel = make_panel(order="zt")
+    panel.get_MDA_events_from_GUI()
+    assert panel.alternate == [] and not is_plan(panel.mda_useq)

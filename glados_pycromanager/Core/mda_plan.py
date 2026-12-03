@@ -10,8 +10,13 @@ The repeat key is used verbatim as the event index key *and* as the axis name of
 data (pycromanager ``axes``, NDTiff coordinates, the display zarr's dimensions), so no
 name mapping exists anywhere.
 
-`build_plan` returns the plain `useq.MDASequence` when there are no repeats, so an
-acquisition without them takes exactly the code path it always took.
+A level can also *alternate* ("snake"): its values run in reverse on every other pass
+of the loops that enclose it, so ``alternate=("z",)`` on ``r1 > z > t`` goes bottom to
+top, top to bottom, bottom to top, ... with no move at a turnaround. Event indices keep
+the useq index of the position, so the data's ``z`` axis still names the physical plane.
+
+`build_plan` returns the plain `useq.MDASequence` when there are no repeats and nothing
+alternates, so such an acquisition takes exactly the code path it always took.
 
 No Qt, no napari, no hardware: this module is pure plan arithmetic.
 """
@@ -124,6 +129,32 @@ def normalise_loop_order(loop_order, repeats, default_axis_order="tpgcz") -> tup
     return tuple(missing_repeats + tokens + missing_axes)
 
 
+def normalise_alternate(alternate, loop_order) -> tuple:
+    """The alternating ("snake") loops as a tuple of loop tokens, in loop order.
+
+    Accepts None, one token (``"z"``, or several as ``"z,c"``) or a list of them.
+    Raises `ValueError` for a token that is not a loop of `loop_order` (the already
+    normalised loop order).
+    """
+    if alternate is None:
+        return ()
+    if isinstance(alternate, str):
+        tokens = [t for t in re.split(r"[\s,]+", alternate.strip()) if t]
+    else:
+        try:
+            tokens = [t if isinstance(t, str) else None for t in alternate]
+        except TypeError:
+            raise ValueError(f"alternate must be a list of loop names, not {alternate!r}")
+    order = tuple(loop_order)
+    for token in tokens:
+        if token is None:
+            raise ValueError(f"alternate must be a list of loop names, not {alternate!r}")
+        if token not in order:
+            raise ValueError(f"alternate names '{token}', which is not a loop of this plan "
+                             f"(loops: {', '.join(order)})")
+    return tuple(t for t in order if t in tokens)
+
+
 def _plain(index) -> dict:
     """An event index with plain-`str` keys (useq hands out `Axis` enum members)."""
     return {str(getattr(k, "value", k)): int(v) for k, v in dict(index).items()}
@@ -142,16 +173,25 @@ class _Level:
 
 @dataclass
 class MDAPlan:
-    """A `useq.MDASequence` plus repeat levels placed in a loop order."""
+    """A `useq.MDASequence` plus repeat levels placed in a loop order.
+
+    `alternate` lists loops that snake: on every other pass of the loops enclosing
+    one (the parity of the linear index of the combination of *all* of them, so the
+    direction flips on every consecutive pass whatever the nesting), its values run
+    in reverse. Loops inside it are unaffected, and an event keeps the index of its
+    position, so only the order changes, never the labels or the event count.
+    """
     sequence: object
     loop_order: tuple
     repeats: dict = field(default_factory=dict)
+    alternate: tuple = ()
 
     def __post_init__(self):
         self.repeats = normalise_repeats(self.repeats)
         self.loop_order = normalise_loop_order(
             self.loop_order, self.repeats,
             default_axis_order="".join(str(a) for a in self.sequence.axis_order))
+        self.alternate = normalise_alternate(self.alternate, self.loop_order)
         physical = "".join(t for t in self.loop_order if not is_repeat_key(t))
         if "".join(str(a) for a in self.sequence.axis_order) != physical:
             self.sequence = self.sequence.replace(axis_order=physical)
@@ -207,7 +247,9 @@ class MDAPlan:
         levels = self.levels()
         if not levels:
             return "1 frame"
-        chain = " > ".join(f"{lvl.key}×{lvl.count}" for lvl in levels)
+        chain = " > ".join(
+            f"{lvl.key}×{lvl.count}" + (" (snake)" if lvl.key in self.alternate else "")
+            for lvl in levels)
         n = self.n_events
         return f"{chain} = {n:,} frame{'s' if n != 1 else ''}".replace(",", " ")
 
@@ -224,6 +266,26 @@ class MDAPlan:
 
     __iter__ = iter_events
 
+    def _positions(self, levels):
+        """``(counter, positions)`` for every combination of the levels, in acquisition
+        order: `counter` is the plain odometer over each level's `values`, `positions`
+        the same with alternating levels reversed on odd passes."""
+        counts = [lvl.count for lvl in levels]
+        snake = [i for i, lvl in enumerate(levels) if lvl.key in self.alternate and i > 0]
+        for counter in itertools.product(*[range(n) for n in counts]):
+            if not snake:
+                yield counter, counter
+                continue
+            positions = list(counter)
+            for i in snake:
+                # Pass parity: the linear index of the counter over all enclosing levels.
+                linear = 0
+                for j in range(i):
+                    linear = linear * counts[j] + counter[j]
+                if linear % 2:
+                    positions[i] = counts[i] - 1 - counter[i]
+            yield counter, tuple(positions)
+
     def _generate(self):
         levels = self.levels()
         base = self._base_events()
@@ -232,7 +294,8 @@ class MDAPlan:
         timed_pos = levels.index(timed_level) if timed_level is not None else -1
         physical_keys = [lvl.key for lvl in levels if not is_repeat_key(lvl.key)]
         last_prefix = object()
-        for combo in itertools.product(*[lvl.values for lvl in levels]):
+        for counter, positions in self._positions(levels):
+            combo = tuple(lvl.values[p] for lvl, p in zip(levels, positions))
             index = {lvl.key: value for lvl, value in zip(levels, combo)}
             hit = base.get(tuple(sorted((k, index[k]) for k in physical_keys)))
             if hit is None:
@@ -241,14 +304,16 @@ class MDAPlan:
             update = {"index": {**base_index, **{k: v for k, v in index.items()
                                                   if is_repeat_key(k)}}}
             if timed_level is not None:
-                value = combo[timed_pos]
+                # Start times follow the step within the pass, not the value: an
+                # alternating timed loop still runs forwards in time.
+                step = counter[timed_pos]
                 if timed_level.key == "t":
-                    start = self._time_starts.get(value, 0.0)
+                    start = self._time_starts.get(timed_level.values[step], 0.0)
                 else:
-                    start = value * timed_level.interval_s
+                    start = step * timed_level.interval_s
                 # One event clock exists per run: restart it on the first event of
                 # every fresh pass through the timed loop.
-                prefix = combo[:timed_pos]
+                prefix = counter[:timed_pos]
                 update["reset_event_timer"] = bool(timed_pos > 0 and prefix != last_prefix)
                 last_prefix = prefix
                 update["min_start_time"] = float(start)
@@ -291,8 +356,9 @@ class MDAPlan:
                     f"On the pycromanager backends an interval only works on the outermost "
                     f"loop (start times count from the start of the run); move {name} to "
                     f"the top, set its interval to 0, or use the PyMMCorePlus backend.")
-        if self.repeats and save_format in FLAT_ONLY_SAVE_FORMATS:
-            out.append(f"Repeats cannot be saved as {save_format} (it would be written as "
+        if (self.repeats or self.alternate) and save_format in FLAT_ONLY_SAVE_FORMATS:
+            what = "Repeats" if self.repeats else "Alternating loops"
+            out.append(f"{what} cannot be saved as {save_format} (it would be written as "
                        f"one flat stack); set the MDA save format to ndtiff.")
         if not self.events():
             out.append("The plan has no events.")
@@ -303,22 +369,31 @@ class MDAPlan:
     def to_dict(self) -> dict:
         return {"sequence": self.sequence.model_dump(mode="json", exclude_unset=True),
                 "loop_order": list(self.loop_order),
-                "repeats": {k: v.to_dict() for k, v in self.repeats.items()}}
+                "repeats": {k: v.to_dict() for k, v in self.repeats.items()},
+                "alternate": list(self.alternate)}
 
     @classmethod
     def from_dict(cls, data):
+        """Inverse of `to_dict`; a dict written before `alternate` existed loads too."""
         import useq
         return cls(useq.MDASequence.model_validate(data.get("sequence") or {}),
-                   tuple(data.get("loop_order") or ()), data.get("repeats") or {})
+                   tuple(data.get("loop_order") or ()), data.get("repeats") or {},
+                   data.get("alternate") or ())
 
 
-def build_plan(sequence, loop_order=None, repeats=None):
-    """The object to acquire: the plain `useq.MDASequence` when there are no repeats
-    (with `loop_order`'s axis order applied), an `MDAPlan` otherwise.
+def build_plan(sequence, loop_order=None, repeats=None, alternate=None):
+    """The object to acquire: the plain `useq.MDASequence` when there are no repeats and
+    nothing alternates (with `loop_order`'s axis order applied), an `MDAPlan` otherwise.
 
-    Raises `ValueError` for an unusable loop order or repeat definition.
+    `alternate` lists the loops that snake (see `MDAPlan`): ``["z"]``.
+    Raises `ValueError` for an unusable loop order, repeat definition or `alternate`.
     """
     levels = normalise_repeats(repeats)
+    if alternate is not None:
+        order = normalise_loop_order(loop_order, levels,
+                                     "".join(str(a) for a in sequence.axis_order))
+        if normalise_alternate(alternate, order):
+            return MDAPlan(sequence, order, levels, alternate)
     if not levels:
         if loop_order is not None:
             order = normalise_loop_order(
@@ -358,6 +433,7 @@ def plan_to_dict(obj) -> dict:
         return obj.to_dict()
     try:
         return {"sequence": obj.model_dump(mode="json", exclude_unset=True),
-                "loop_order": [str(a) for a in obj.axis_order], "repeats": {}}
+                "loop_order": [str(a) for a in obj.axis_order], "repeats": {},
+                "alternate": []}
     except Exception:  # noqa: BLE001 -- a pycromanager event list, a raw dict, ...
-        return {"sequence": None, "loop_order": [], "repeats": {}}
+        return {"sequence": None, "loop_order": [], "repeats": {}, "alternate": []}

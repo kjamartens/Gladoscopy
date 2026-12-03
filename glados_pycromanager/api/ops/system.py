@@ -62,7 +62,7 @@ CAPABILITIES = {
     "hardware": ["snap", "exposure", "stage.xy", "stage.z", "config_groups", "devices",
                  "properties", "roi", "pixel_size"],
     "acquisition": ["live", "mda.start", "mda.cancel", "mda.last", "mda.frame",
-                    "mda.arm_once"],
+                    "mda.arm_once", "mda.alternate"],
     "images": ["latest", "snap", "stream"],
     "recipes": ["load", "run", "stop", "state", "variables", "core_variables", "examples"],
     "rt": ["methods", "params", "activate", "deactivate", "result"],
