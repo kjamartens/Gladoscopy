@@ -24,7 +24,13 @@
   session could not open the PR (it gave the compare URL and a suggested title/body). Git now shows the commit in
   `main` (merge `955eebe` of the branch into `feat/external-api`, which merged as PR #25).
 
+![Before and after flow for a second MDA with the same dimensions](img/2026-11-26_stale-view_store-generation.svg)
+*Fix 1: a store is stamped with the plan generation, and a layer must display that very store.*
+
 ## Details
+
+![Timeline of the store generation stamp over two acquisitions](img/2026-11-26_stale-view_generation-timeline.svg)
+*The generation stamp across two Acquire clicks: S1 is dropped, S2 is created.*
 
 ### Changes (`glados_pycromanager/GUI/napariGlados.py`)
 - `_create_mda_zarr` stamps the generation per layer name; `_discard_mismatched_mda_zarr(shared_data, layer_name,
@@ -34,6 +40,9 @@
   log "Replacing layer ..." and rebuild. This replaced the `old_layer.ndim == len(expected)` condition.
 - `CLAUDE.md`: notes added under "Acquisition storage and scratch directories" (generation per store, `layer.data is store`,
   re-point only on identical shape/dtype).
+
+![Decision flow of _build_mda_layer](img/2026-11-26_stale-view_layer-reuse-rule.svg)
+*Fix 2: re-point on an exact shape and dtype match, otherwise remove and re-add the layer.*
 
 ### Tests
 - New `tests/test_repeated_mda_fresh_store.py`:

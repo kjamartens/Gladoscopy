@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="Segoe UI, Arial, sans-serif" font-size="14">
+<rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
+<text x="20" y="28" font-size="17" text-anchor="start" font-weight="bold" fill="#1a202c">GuardMiddleware: what happens to each HTTP or WebSocket request</text>
+<rect x="40" y="50" width="420" height="40" rx="6" fill="#f1f3f5" stroke="#718096" stroke-width="1.5"/>
+<text x="250.0" y="74.5" font-size="13" text-anchor="middle" fill="#1a202c">Request arrives (any route, HTTP or WS)</text>
+<rect x="40" y="120" width="420" height="64" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="250.0" y="147.6" font-size="13" text-anchor="middle" fill="#1a202c">1. Bound to loopback, but the Host header</text>
+<text x="250.0" y="165.6" font-size="13" text-anchor="middle" fill="#1a202c">is not loopback? (DNS rebinding)</text>
+<rect x="40" y="216" width="420" height="64" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="250.0" y="243.6" font-size="13" text-anchor="middle" fill="#1a202c">2. Public path?</text>
+<text x="250.0" y="261.6" font-size="13" text-anchor="middle" fill="#1a202c">/, /api/v1/ping, /static, /docs, /openapi.json</text>
+<rect x="40" y="312" width="420" height="64" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="250.0" y="339.6" font-size="13" text-anchor="middle" fill="#1a202c">3. Token required? Non-loopback bind or require_token,</text>
+<text x="250.0" y="357.6" font-size="13" text-anchor="middle" fill="#1a202c">or Origin is not our own and not in allowed_origins</text>
+<rect x="40" y="408" width="420" height="64" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="250.0" y="435.6" font-size="13" text-anchor="middle" fill="#1a202c">4. Token matches the one in api_token?</text>
+<text x="250.0" y="453.6" font-size="13" text-anchor="middle" fill="#1a202c">Authorization: Bearer ... or ?token=...</text>
+<path d="M250.0,90 L250.0,118" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M250.0,118 L245.0,108.0 L255.0,108.0 z" fill="#4a5568"/>
+<path d="M250.0,184 L250.0,214" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M250.0,214 L245.0,204.0 L255.0,204.0 z" fill="#4a5568"/>
+<text x="258.0" y="205.0" font-size="13" text-anchor="start" fill="#1a202c">no</text>
+<path d="M250.0,280 L250.0,310" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M250.0,310 L245.0,300.0 L255.0,300.0 z" fill="#4a5568"/>
+<text x="258.0" y="301.0" font-size="13" text-anchor="start" fill="#1a202c">no</text>
+<path d="M250.0,376 L250.0,406" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M250.0,406 L245.0,396.0 L255.0,396.0 z" fill="#4a5568"/>
+<text x="258.0" y="397.0" font-size="13" text-anchor="start" fill="#1a202c">yes</text>
+<rect x="520" y="120" width="360" height="64" rx="6" fill="#fde8e8" stroke="#c53030" stroke-width="1.5"/>
+<text x="700.0" y="147.6" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">403 forbidden</text>
+<text x="700.0" y="165.6" font-size="13" text-anchor="middle" fill="#1a202c">WebSocket: close code 1008</text>
+<path d="M460,152 L518,152" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M518,152 L508.0,157.0 L508.0,147.0 z" fill="#4a5568"/>
+<text x="474" y="146" font-size="13" text-anchor="start" fill="#1a202c">yes</text>
+<rect x="520" y="216" width="360" height="64" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="700.0" y="243.6" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">Allowed without token</text>
+<text x="700.0" y="261.6" font-size="13" text-anchor="middle" fill="#1a202c">(browser console and docs load)</text>
+<path d="M460,248 L518,248" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M518,248 L508.0,253.0 L508.0,243.0 z" fill="#4a5568"/>
+<text x="474" y="242" font-size="13" text-anchor="start" fill="#1a202c">yes</text>
+<rect x="520" y="312" width="360" height="64" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="700.0" y="339.6" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">Handler runs</text>
+<text x="700.0" y="357.6" font-size="13" text-anchor="middle" fill="#1a202c">(no token needed: loopback bind, same origin)</text>
+<path d="M460,344 L518,344" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M518,344 L508.0,349.0 L508.0,339.0 z" fill="#4a5568"/>
+<text x="474" y="338" font-size="13" text-anchor="start" fill="#1a202c">no</text>
+<rect x="520" y="404" width="360" height="42" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="700.0" y="429.6" font-size="13" text-anchor="middle" fill="#1a202c">Handler runs</text>
+<path d="M460,424 L518,424" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M518,424 L508.0,429.0 L508.0,419.0 z" fill="#4a5568"/>
+<text x="474" y="418" font-size="13" text-anchor="start" fill="#1a202c">yes</text>
+<rect x="520" y="458" width="360" height="52" rx="6" fill="#fde8e8" stroke="#c53030" stroke-width="1.5"/>
+<text x="700.0" y="479.6" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">401 unauthorized</text>
+<text x="700.0" y="497.6" font-size="13" text-anchor="middle" fill="#1a202c">(cross-origin requests always need the token)</text>
+<path d="M460,462 L490,462 L490,484 L518,484" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M518,484 L508.0,489.0 L508.0,479.0 z" fill="#4a5568"/>
+<text x="496" y="476" font-size="13" text-anchor="start" fill="#1a202c">no</text>
+<rect x="40" y="528" width="840" height="40" rx="6" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.5"/>
+<text x="460.0" y="552.5" font-size="13" text-anchor="middle" fill="#1a202c">Separate rule: POST /exec is off unless allow_exec is set, and then only loopback clients may call it (else 403).</text>
+<text x="20" y="590" font-size="13" text-anchor="start" fill="#4a5568">Token file: AppData/Glados-PycroManager/api_token (also in the discovery file api_runtime.json). Public paths are checked after the Host test.</text>
+</svg>

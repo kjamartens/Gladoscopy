@@ -23,7 +23,13 @@ shortcuts, and both sessions first looked in a stale checkout.
   `.venv\Scripts\gladosw.exe`/`glados.exe`, which belong to that branch's code.
 - **Nothing was committed or changed in the repo.** Neither session launched a shortcut to check that the app starts.
 
+![Two sessions and where each looked for shortcuts.py](img/2026-10-22_shortcuts_stale-checkout.svg)
+*Both sessions looked in a stale checkout while shortcuts.py was already on origin/main.*
+
 ## Details
+
+![The three Glados Start Menu shortcuts](img/2026-10-22_shortcuts_start-menu-result.svg)
+*The three shortcuts that session B installed: target, arguments and behaviour.*
 
 ### What went wrong (so it is not repeated)
 - **Both sessions started from a stale local `main`/branch.** Session A's `Grep` for "shortcut" found only

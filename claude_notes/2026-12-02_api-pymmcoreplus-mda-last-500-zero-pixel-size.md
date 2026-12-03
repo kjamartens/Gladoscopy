@@ -3,15 +3,27 @@
 - **Asked:** "The external API doesn't work with pymmcoreplus backend. Investigate and fix." No symptom given.
 - **Not reproduced on the bundled demo:** `--auto-demo --api-port 8799` passed everything I tried. Reproduced on the
   user's own PyMMCorePlus instance (real camera, port 8765) after the user started it and sent a screenshot.
+
+![Glados start dialog with PyMMCore+ backend and a real hardware .cfg selected](img/2026-12-02_start-dialog_pymmcoreplus-real-config.png)
+*Figure 1: the user's start dialog for the instance where both bugs showed up: backend PyMMCore+, MicroManager path C:/Program Files/Micro-Manager-2.0, a real-hardware config (Kinetix_XYZ.cfg), buffer 4096 MB. This is the setup, not the bug itself.*
+
 - **Bug 1 (reproduced on the user's instance):** `GET /api/v1/mda/last` was HTTP 500 after any MDA that saved to disk.
   `NDTiffDataset.axes` values are `sortedcontainers.SortedSet`s, which the `set`/`list` check in
   `api/ops/acquisition.py` missed. NDTiff is the `MMCORE_PLUS` default save format, so it showed up there first.
   Fix: `_axis_values` returns a sorted list (numeric order for numbers).
+
+![NDTiff axes SortedSet causing HTTP 500 on GET /mda/last](img/2026-12-02_ndtiff-axes-sortedset-500.svg)
+*Figure 2: Bug 1. The SortedSet axes value slipped past the set/list check and the response failed with a 500; _axis_values now always returns a sorted list.*
+
 - **Bug 2 (verified on the demo core and from the frame metadata, not on the real camera):** `/exposure` and
   `/pixel-size` read `0.0` while the frame metadata said `0.07786`. `GUI_napari` called `set_core(CMMCorePlus(...))`
   *before* `loadSystemConfiguration`. `set_core` fires the `Shared_data` hardware-mirror callback, which reads
   exposure/pixel size/ROI through MIL, and MIL caches them. With no camera yet, the zeros stuck (napari also logged
   "Pixel size in MM set to 1"). Fix: load the config first, bind after, at both `CMMCorePlus` construction sites.
+
+![PyMMCorePlus launch order: set_core before versus after loadSystemConfiguration](img/2026-12-02_pymmcoreplus-bind-order.svg)
+*Figure 3: Bug 2. Binding the core to MIL before the config is loaded cached zeros; loading first fills the caches with real values.*
+
 - **Tests:** 289 passed in 39.8 s (`-m "not slow" -k "api or hardware_mirror or startup or mil or mmcore"`), later 28 passed
   for the touched files. Not the whole suite.
 - **Shipped:** commit `e9df596` on `fix/pint-cache-per-install`, PR #26 to `main` (merged as `6f8df9c`). CLAUDE.md

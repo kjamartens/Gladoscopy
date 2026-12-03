@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" width="900" height="470" font-family="Segoe UI, Arial, sans-serif" font-size="14">
+<rect x="0" y="0" width="900" height="470" fill="#ffffff"/>
+<text x="20" y="28" font-size="17" text-anchor="start" font-weight="bold" fill="#1a202c">How events and frames reach a client</text>
+<rect x="20" y="78" width="170" height="70" rx="6" fill="#f1f3f5" stroke="#718096" stroke-width="1.5"/>
+<text x="105.0" y="99.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">Event hooks</text>
+<text x="105.0" y="117.5" font-size="13" text-anchor="middle" fill="#1a202c">MDA, recipe, RT,</text>
+<text x="105.0" y="135.6" font-size="13" text-anchor="middle" fill="#1a202c">hardware, signals</text>
+<rect x="225" y="78" width="170" height="70" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="310.0" y="99.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">EventBus</text>
+<text x="310.0" y="117.5" font-size="13" text-anchor="middle" fill="#1a202c">seq number per event</text>
+<text x="310.0" y="135.6" font-size="13" text-anchor="middle" fill="#1a202c">ring of recent events</text>
+<path d="M190,113 L223,113" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M223,113 L213.0,118.0 L213.0,108.0 z" fill="#4a5568"/>
+<path d="M395,113 L418,113" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M418,113 L418,83 L438,83" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M438,83 L428.0,88.0 L428.0,78.0 z" fill="#4a5568"/>
+<path d="M418,113 L418,143 L438,143" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M438,143 L428.0,148.0 L428.0,138.0 z" fill="#4a5568"/>
+<rect x="440" y="58" width="240" height="50" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="560.0" y="78.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">WS /events</text>
+<text x="560.0" y="96.5" font-size="13" text-anchor="middle" fill="#1a202c">pushed as they happen</text>
+<rect x="440" y="118" width="240" height="50" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="560.0" y="138.6" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">GET /events?since=&amp;timeout=</text>
+<text x="560.0" y="156.6" font-size="13" text-anchor="middle" fill="#1a202c">long-poll, resumes from a seq</text>
+<rect x="720" y="58" width="160" height="50" rx="6" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="800.0" y="78.5" font-size="13" text-anchor="middle" fill="#1a202c">Browser, Python</text>
+<text x="800.0" y="96.5" font-size="13" text-anchor="middle" fill="#1a202c">(if websockets)</text>
+<rect x="720" y="118" width="160" height="50" rx="6" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="800.0" y="138.6" font-size="13" text-anchor="middle" fill="#1a202c">MATLAB timer,</text>
+<text x="800.0" y="156.6" font-size="13" text-anchor="middle" fill="#1a202c">Python fallback</text>
+<path d="M680,83 L718,83" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M718,83 L708.0,88.0 L708.0,78.0 z" fill="#4a5568"/>
+<path d="M680,143 L718,143" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M718,143 L708.0,148.0 L708.0,138.0 z" fill="#4a5568"/>
+<rect x="20" y="238" width="170" height="70" rx="6" fill="#f1f3f5" stroke="#718096" stroke-width="1.5"/>
+<text x="105.0" y="259.6" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">Frame hook</text>
+<text x="105.0" y="277.6" font-size="13" text-anchor="middle" fill="#1a202c">put_data_in_visualisation</text>
+<text x="105.0" y="295.6" font-size="13" text-anchor="middle" fill="#1a202c">_and_analysis_queues</text>
+<rect x="225" y="238" width="170" height="70" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="310.0" y="259.6" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">Latest-frame slot</text>
+<text x="310.0" y="277.6" font-size="13" text-anchor="middle" fill="#1a202c">reference, not a copy</text>
+<text x="310.0" y="295.6" font-size="13" text-anchor="middle" fill="#1a202c">counter per frame</text>
+<path d="M190,273 L223,273" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M223,273 L213.0,278.0 L213.0,268.0 z" fill="#4a5568"/>
+<path d="M395,273 L418,273" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M418,273 L418,243 L438,243" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M438,243 L428.0,248.0 L428.0,238.0 z" fill="#4a5568"/>
+<path d="M418,273 L418,303 L438,303" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M438,303 L428.0,308.0 L428.0,298.0 z" fill="#4a5568"/>
+<rect x="440" y="218" width="240" height="50" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="560.0" y="238.6" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">WS /stream/frames</text>
+<text x="560.0" y="256.6" font-size="13" text-anchor="middle" fill="#1a202c">latest wins, slow client skips</text>
+<rect x="440" y="278" width="240" height="50" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="560.0" y="298.6" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">GET /images/latest?after=N</text>
+<text x="560.0" y="316.6" font-size="13" text-anchor="middle" fill="#1a202c">blocks until a newer frame</text>
+<rect x="720" y="218" width="160" height="50" rx="6" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="800.0" y="238.6" font-size="13" text-anchor="middle" fill="#1a202c">glados.js</text>
+<text x="800.0" y="256.6" font-size="13" text-anchor="middle" fill="#1a202c">streamFrames</text>
+<rect x="720" y="278" width="160" height="50" rx="6" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="800.0" y="298.6" font-size="13" text-anchor="middle" fill="#1a202c">Python, MATLAB</text>
+<text x="800.0" y="316.6" font-size="13" text-anchor="middle" fill="#1a202c">latest_frame(after)</text>
+<path d="M680,243 L718,243" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M718,243 L708.0,248.0 L708.0,238.0 z" fill="#4a5568"/>
+<path d="M680,303 L718,303" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M718,303 L708.0,308.0 L708.0,298.0 z" fill="#4a5568"/>
+<rect x="20" y="372" width="860" height="76" rx="6" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.5"/>
+<text x="450.0" y="396.6" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">Why wait_for cannot miss an event a command caused</text>
+<text x="450.0" y="414.6" font-size="13" text-anchor="middle" fill="#1a202c">Every response carries X-Glados-Seq (the event seq when the request arrived);</text>
+<text x="450.0" y="432.6" font-size="13" text-anchor="middle" fill="#1a202c">run_mda() then wait_for("mda.finished") resumes from that seq, so even an instant MDA is caught.</text>
+</svg>

@@ -6,6 +6,10 @@
   (log 2026-12-02 14:49: "Expected 130, got 0"). Spec: publish `mda.armed` once per MDA, payload
   `{id, layer_name, save_path_expected, n_images_expected}`, via the same `publish(shared_data, 'mda', ...)` as
   `mda.started`; build the plan-shaped MDA layer at sequence start on PyMMCorePlus; tests for both backends; docs.
+
+![Externally triggered MDA hang before and the mda.armed fix after](img/2026-12-02_mda-armed-hang-before-after.svg)
+*Figure 1: before, client and camera waited on each other (layer only appears on the first frame, which needs a trigger); now the client waits for mda.armed.*
+
 - **Done:** event on PyMMCorePlus and both pycromanager engines; named plan-shaped layer built before `run_mda()` on
   PyMMCorePlus; docs, client docs, CHANGELOG, CLAUDE.md ("`mda.armed`" bullet in the External API section).
 - **Commit:** `8cae9dd` "feat(api): mda.armed event when the camera is ready for hardware triggers" (11 files,
@@ -27,6 +31,10 @@
   engine has no post-arm hook, and AcqEngJ's notifications are pre-arm and asynchronous. So
   `_run_pycromanager_mda` starts `watch_pycromanager_armed`, polling `is_sequence_running()` / the latest-frame
   counter, with a 30 s fallback (logged as a warning).
+
+![Timeline of where mda.armed is published per backend and when an external trigger is safe](img/2026-12-02_mda-armed-timeline-per-backend.svg)
+*Figure 2: PyMMCorePlus publishes from an engine hook right after arming; pycromanager polls, so its event is a confirmation (or the 30 s fallback), not a hook.*
+
 - **Named layer on PyMMCorePlus (a late request in the spec):** `_precreate_mda_layer(..., wait=True)` called by the
   worker after `_preinit_mda_zarr` and before `run_mda()`; builds inline through the napari bridge with
   `_build_mda_layer(wait_for_writer=False)`. No frame exists yet, so napari cannot read a chunk mid-write, and it does
@@ -41,6 +49,10 @@
 ### Deliberate limitations (also in the docs' "Hardware-triggered MDAs" section)
 - **First burst only.** A z-stack with several hardware bursts publishes once; a free-running trigger generator can
   still lose pulses between bursts (the known deaf window, see the z-settle notes in CLAUDE.md).
+
+![Limitation: mda.armed is published once, not per hardware burst](img/2026-12-02_mda-armed-first-burst-only.svg)
+*Figure 3: with several hardware bursts (one per z-step) the event marks only the first; pulses in the z-move gaps can still be lost.*
+
 - Not published for live mode's legacy 999-frame MDA, which runs on the same engine (gated on `mdaMode`).
 - **Weakest spot, pycromanager:** a plan that snaps one image per event never reports a running sequence, so the event
   waits for the first frame or the 30 s fallback.

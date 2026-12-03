@@ -11,6 +11,9 @@
   the run stuck.
 - **Commit:** all under `edbec3c` on `feat/external-api` (merged to `main` via PR #25 on 2026-12-02).
 
+![Screenshot: Live & Snap tab with the live ON chip and a red error box under the Snap button reading HTTP 409 busy: cannot snap: live mode is running](img/2026-12-01_api-console_snap-refused-while-live.jpeg)
+*Web console, Live & Snap tab, live mode running. The status chip reads "live ON" (green), the Live view shows the streaming camera image (frames 368), and pressing Snap produced the red message "HTTP 409 busy: cannot snap: live mode is running". This is the designed 409 refusal, not a failure; it is one of the two intentional browser-console errors.*
+
 ## Details
 
 ### Clients
@@ -29,6 +32,9 @@
   builder cannot render its schema. The console reported "62 operations, 62 with a curated control".
 
 ### What was verified in the running app
+![Diagram of events and frames reaching clients via WebSocket or long-poll, with X-Glados-Seq](img/2026-12-01_api-events-and-frames.svg)
+*The two outbound paths the clients use: events through the EventBus (WebSocket push or long-poll, resumable by seq) and frames through the latest-frame slot (blocking `GET /images/latest?after=` or the latest-wins frame WebSocket).*
+
 - **Python script:** snap, live on/off, exposure while live, ROI set/reset, config group change, MDA run and cancel
   (`{'cancelled': True}`, `mda.finished` with `success False, cancelled True`), recipe acquire run, global
   variable set/get, RT activate + result state + FFT image (512x512) + deactivate, napari image/points layers
@@ -38,9 +44,15 @@
 - **Web console (browser pane):** live view, live/snap (a 409 "refused while live" shown as designed), Hardware tab
   (config groups, 51 camera properties, jog pad moved the stage), MDA, recipes (node status table), RT (params form,
   FFT result), napari upload of image and points, `exec` shown as 403, endpoint builder. Browser console errors were
-  only the two intentional ones (409 snap-while-live, 403 exec). The screenshots were not kept.
+  only the two intentional ones (409 snap-while-live, 403 exec). The assistant's own screenshots were not kept; the user's four console screenshots are embedded in this note.
 - **Not live-tested:** token/cross-origin and LAN-bind behaviour (only `TestClient` and real-uvicorn tests),
   headless mode beyond a smoke run, JAVA backend, MATLAB older than R2023b.
+
+![Screenshot of the Hardware tab: exposure field with Set, Read and Pixel size buttons, XY stage jog pad, Z stage block and the start of the Config groups row](img/2026-12-01_api-console_hardware-tab.jpeg)
+*Web console, Hardware tab (chips: live off, exposure 15 ms, frames 916). Shown: Exposure & pixel size with the field at 15 and Set / Read / Pixel size buttons, the XY stage jog pad with a position readout and the JSON reply of the last call, the Z stage block (step, Z+ / Z-, device field, Move to) with its JSON reply, and the top of the Config groups row. These are the controls behind the "Hardware tab" bullet above.*
+
+![Screenshot of the MDA tab: sequence form with Time and Z enabled, name api_test, and a Last acquisition panel with zarr metadata and an index slider](img/2026-12-01_api-console_mda-tab.jpeg)
+*Web console, MDA tab (chips: MDA idle, exposure 50 ms, recipe loaded). Left: the Sequence form (Time loops 4, Z range 4 / step 1, axis order tpcz, save name api_test) with Start MDA / Cancel / GET /mda. Right: the "Last acquisition" panel with JSON (kind zarr, running false, a three-element shape ending 512, 512, dtype uint16), an index slider and the stripe image read back from that acquisition.*
 
 ### Glados bugs the API exposed
 - **Exposure change during live (killed the app on one run):** the API/exposure-field restart flipped `liveMode` from

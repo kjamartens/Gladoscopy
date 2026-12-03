@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="470" viewBox="0 0 900 470" font-family="Segoe UI, Arial, sans-serif"><title>Externally triggered MDA hang and the mda.armed fix</title><rect x="0" y="0" width="900" height="470" fill="#ffffff"/><text x="450" y="26" font-size="16" fill="#1a202c" text-anchor="middle" font-weight="bold">Externally triggered MDA: why it hung and what the client waits for now</text>
+<rect x="10" y="40" width="880" height="190" rx="8" fill="#fdeaea" fill-opacity="0.55" stroke="#c53030" stroke-width="1" stroke-opacity="0.6"/>
+<text x="22" y="62" font-size="14" fill="#c53030" text-anchor="start" font-weight="bold">Before: the client waits for the MDA napari layer</text>
+<rect x="23" y="74" width="200" height="74" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="123.0" y="97.55" font-size="13" fill="#1a202c" text-anchor="middle">Client starts the MDA</text>
+<text x="123.0" y="115.55" font-size="13" fill="#1a202c" text-anchor="middle">and waits for the layer</text>
+<text x="123.0" y="133.55" font-size="13" fill="#1a202c" text-anchor="middle">before sending triggers</text>
+<rect x="241" y="74" width="200" height="74" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="341.0" y="88.55" font-size="13" fill="#1a202c" text-anchor="middle">PyMMCorePlus: the layer is</text>
+<text x="341.0" y="106.55" font-size="13" fill="#1a202c" text-anchor="middle">created only on the first</text>
+<text x="341.0" y="124.55" font-size="13" fill="#1a202c" text-anchor="middle">frame (pycromanager: at</text>
+<text x="341.0" y="142.55" font-size="13" fill="#1a202c" text-anchor="middle">start)</text>
+<path d="M223.0 111.0 L229.0 111.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M239.0 111.0 L229.0 116.0 L229.0 106.0 z" fill="#4a5568"/>
+<rect x="459" y="74" width="200" height="74" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="559.0" y="106.55" font-size="13" fill="#1a202c" text-anchor="middle">The first frame needs a</text>
+<text x="559.0" y="124.55" font-size="13" fill="#1a202c" text-anchor="middle">hardware trigger</text>
+<path d="M441.0 111.0 L447.0 111.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M457.0 111.0 L447.0 116.0 L447.0 106.0 z" fill="#4a5568"/>
+<rect x="677" y="74" width="200" height="74" rx="6" fill="#fdeaea" stroke="#c53030" stroke-width="1.6"/>
+<text x="777.0" y="97.55" font-size="13" fill="#1a202c" text-anchor="middle" font-weight="bold">Deadlock: no trigger sent</text>
+<text x="777.0" y="115.55" font-size="13" fill="#1a202c" text-anchor="middle">log 14:49: "Expected 130,</text>
+<text x="777.0" y="133.55" font-size="13" fill="#1a202c" text-anchor="middle">got 0"</text>
+<path d="M659.0 111.0 L665.0 111.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M675.0 111.0 L665.0 116.0 L665.0 106.0 z" fill="#4a5568"/>
+<path d="M559.0 148.0 L559.0 176.0 L123.0 176.0 L123.0 160.0" fill="none" stroke="#c53030" stroke-width="2" stroke-dasharray="6 4"/>
+<path d="M123.0 150.0 L128.0 160.0 L118.0 160.0 z" fill="#c53030"/>
+<text x="450" y="198" font-size="13" fill="#c53030" text-anchor="middle" font-weight="bold">camera waits for a trigger, client waits for the layer</text>
+<rect x="10" y="246" width="880" height="190" rx="8" fill="#e6f4ec" fill-opacity="0.55" stroke="#2f855a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="22" y="268" font-size="14" fill="#2f855a" text-anchor="start" font-weight="bold">After: the client waits for mda.armed</text>
+<rect x="23" y="280" width="200" height="74" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="123.0" y="303.55" font-size="13" fill="#1a202c" text-anchor="middle">Client starts the MDA</text>
+<text x="123.0" y="321.55" font-size="13" fill="#1a202c" text-anchor="middle">and waits for the</text>
+<text x="123.0" y="339.55" font-size="13" fill="#1a202c" text-anchor="middle">mda.armed event</text>
+<rect x="241" y="280" width="200" height="74" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="341.0" y="303.55" font-size="13" fill="#1a202c" text-anchor="middle">Worker: _preinit_mda_zarr,</text>
+<text x="341.0" y="321.55" font-size="13" fill="#1a202c" text-anchor="middle">then the plan-shaped layer</text>
+<text x="341.0" y="339.55" font-size="13" fill="#1a202c" text-anchor="middle">is built before run_mda()</text>
+<path d="M223.0 317.0 L229.0 317.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M239.0 317.0 L229.0 322.0 L229.0 312.0 z" fill="#4a5568"/>
+<rect x="459" y="280" width="200" height="74" rx="6" fill="#e6f4ec" stroke="#2f855a" stroke-width="1.6"/>
+<text x="559.0" y="303.55" font-size="13" fill="#1a202c" text-anchor="middle">Camera armed: mda.armed is</text>
+<text x="559.0" y="321.55" font-size="13" fill="#1a202c" text-anchor="middle">published once per MDA, via</text>
+<text x="559.0" y="339.55" font-size="13" fill="#1a202c" text-anchor="middle">the same path as mda.started</text>
+<path d="M441.0 317.0 L447.0 317.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M457.0 317.0 L447.0 322.0 L447.0 312.0 z" fill="#4a5568"/>
+<rect x="677" y="280" width="200" height="74" rx="6" fill="#e6f4ec" stroke="#2f855a" stroke-width="1.6"/>
+<text x="777.0" y="312.55" font-size="13" fill="#1a202c" text-anchor="middle">Client fires the hardware</text>
+<text x="777.0" y="330.55" font-size="13" fill="#1a202c" text-anchor="middle">triggers; frames arrive</text>
+<path d="M659.0 317.0 L665.0 317.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M675.0 317.0 L665.0 322.0 L665.0 312.0 z" fill="#4a5568"/>
+<text x="450" y="384" font-size="13" fill="#2f855a" text-anchor="middle" font-weight="bold">payload: {id, layer_name, save_path_expected, n_images_expected}</text>
+<text x="450" y="408" font-size="13" fill="#1a202c" text-anchor="middle">id = the API acquisition_id, also carried by mda.started now</text>
+<text x="450" y="458" font-size="13" fill="#b7791f" text-anchor="middle" font-weight="bold" font-style="italic">Not verified on real hardware or with a real MATLAB client: the hang is not confirmed fixed.</text></svg>

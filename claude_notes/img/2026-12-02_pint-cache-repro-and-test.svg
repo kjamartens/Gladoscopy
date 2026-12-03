@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="400" viewBox="0 0 900 400" font-family="Segoe UI, Arial, sans-serif"><title>pint cache crash reproduction and regression test</title><rect x="0" y="0" width="900" height="400" fill="#ffffff"/><text x="450" y="26" font-size="16" fill="#1a202c" text-anchor="middle" font-weight="bold">How the crash was reproduced and then pinned by a test</text>
+<rect x="20" y="50" width="200" height="74" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="120.0" y="82.55" font-size="13" fill="#1a202c" text-anchor="middle">1. copy pint's *.txt</text>
+<text x="120.0" y="100.55" font-size="13" fill="#1a202c" text-anchor="middle">to a temp "other install"</text>
+<rect x="246" y="50" width="200" height="74" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="346.0" y="73.55" font-size="13" fill="#1a202c" text-anchor="middle">2. build a UnitRegistry</text>
+<text x="346.0" y="91.55" font-size="13" fill="#1a202c" text-anchor="middle">with cache_folder = the</text>
+<text x="346.0" y="109.55" font-size="13" fill="#1a202c" text-anchor="middle">shared pint cache</text>
+<path d="M220.0 87.0 L234.0 87.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M244.0 87.0 L234.0 92.0 L234.0 82.0 z" fill="#4a5568"/>
+<rect x="472" y="50" width="200" height="74" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="572.0" y="82.55" font-size="13" fill="#1a202c" text-anchor="middle">3. delete the copy</text>
+<text x="572.0" y="100.55" font-size="13" fill="#1a202c" text-anchor="middle">(the other install is gone)</text>
+<path d="M446.0 87.0 L460.0 87.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M470.0 87.0 L460.0 92.0 L460.0 82.0 z" fill="#4a5568"/>
+<rect x="698" y="50" width="200" height="74" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="798.0" y="73.55" font-size="13" fill="#1a202c" text-anchor="middle">4. run</text>
+<text x="798.0" y="91.55" font-size="13" fill="#1a202c" text-anchor="middle">use_cached_unit_registry()</text>
+<text x="798.0" y="109.55" font-size="13" fill="#1a202c" text-anchor="middle">on this install</text>
+<path d="M672.0 87.0 L686.0 87.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M696.0 87.0 L686.0 92.0 L686.0 82.0 z" fill="#4a5568"/>
+<rect x="20" y="152" width="420" height="170" rx="8" fill="#fdeaea" fill-opacity="0.55" stroke="#c53030" stroke-width="1" stroke-opacity="0.6"/>
+<text x="32" y="174" font-size="14" fill="#c53030" text-anchor="start" font-weight="bold">Step 4 on the old source</text>
+<rect x="40" y="190" width="380" height="110" rx="6" fill="#fdeaea" stroke="#c53030" stroke-width="1.6"/>
+<text x="230.0" y="231.55" font-size="13" fill="#1a202c" text-anchor="middle" font-weight="bold">FileNotFoundError</text>
+<text x="230.0" y="249.55" font-size="13" fill="#1a202c" text-anchor="middle">...\pint\default_en.txt\constants_en.txt</text>
+<text x="230.0" y="267.55" font-size="13" fill="#1a202c" text-anchor="middle">the same error as in the user's startup log</text>
+<rect x="460" y="152" width="420" height="170" rx="8" fill="#e6f4ec" fill-opacity="0.55" stroke="#2f855a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="472" y="174" font-size="14" fill="#2f855a" text-anchor="start" font-weight="bold">Step 4 on the new source (per-install folder)</text>
+<rect x="480" y="190" width="380" height="110" rx="6" fill="#e6f4ec" stroke="#2f855a" stroke-width="1.6"/>
+<text x="670.0" y="231.55" font-size="13" fill="#1a202c" text-anchor="middle" font-weight="bold">registry builds, no error</text>
+<text x="670.0" y="249.55" font-size="13" fill="#1a202c" text-anchor="middle">Quantity('1 pixel') works against the real</text>
+<text x="670.0" y="267.55" font-size="13" fill="#1a202c" text-anchor="middle">per-user cache (...\Cache\glados-c725ed8710b3)</text>
+<rect x="20" y="338" width="860" height="48" rx="6" fill="#f1f3f5" stroke="#718096" stroke-width="1.6"/>
+<text x="450.0" y="357.55" font-size="13" fill="#1a202c" text-anchor="middle">Pinned by test_unit_registry_cache_ignores_a_cache_left_by_another_install (subprocess probe that poisons the</text>
+<text x="450.0" y="375.55" font-size="13" fill="#1a202c" text-anchor="middle">shared cache); checked against the old source, where it fails with the user's error. Full GUI not relaunched.</text></svg>

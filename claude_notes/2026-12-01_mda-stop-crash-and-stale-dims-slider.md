@@ -2,6 +2,9 @@
 
 Two requests in one session, both fixed and committed on `feat/external-api` (later merged to `main` via PR #25).
 
+![Exception path of a failing MDA worker: PyQt5 abort before, logged exception after](img/2026-12-01_mda-failure-exception-path.svg)
+*Figure 1: the failed MDA closed the app because nothing caught the exception in the Qt slot; the installed hook logs it instead.*
+
 ## 1. "Gladoscopy often crashes with this if too much is going on"
 
 - **Asked:** the user pasted the microscope's log: `MDA layer 'MDA' ready: (10400, 200, 200)`, `Attempting to stop MDA`
@@ -21,6 +24,10 @@ Two requests in one session, both fixed and committed on `feat/external-api` (la
   - `MDAGlados.cancel_mda` sets `_mdaCancelRequested`, then `acq.abort()` **and** `acq.mark_finished()`; every MDA start
     site calls `_reset_mda_cancel_state`.
   - See CLAUDE.md, "Stopping a pycromanager-backend MDA" and "An exception escaping a Qt slot kills the app".
+
+![Stop sequence: abort clears the end sentinel, cancel_mda also calls mark_finished](img/2026-12-01_mda-cancel-abort-sentinel.svg)
+*Figure 2: a Stop before the event thread took the end sentinel hung await_completion(); cancel_mda now also calls mark_finished().*
+
 - **Reproduced (not just reasoned):**
   - Pycromanager Python backend + `MMConfig_demo.cfg` in a bare script: stopping the camera sequence directly gives the
     user's exact error; `acq.abort()` within the first ~0.1 s (pycromanager still merging the 10400 events) **hangs
@@ -47,6 +54,10 @@ Follow-up to `2026-11-26_repeated-mda-stale-view.md` (the layer re-point / fresh
   `ViewerModel._on_layers_change` -> `dims.range` immediately, computed from that stale extent. Nothing recomputes it
   afterwards, so the layer held 10400 frames while the slider ended at 4000. A bare `ViewerModel` did **not** reproduce
   it (sync slicer clears the extent first), which is why the first isolated attempt "looked correct".
+
+![Stale dims range: layer holds 10400 frames, slider ends at 4000, before and after the extent patch](img/2026-12-01_stale-dims-slider-extent.svg)
+*Figure 3: before, dims.range came from a stale cached extent (4000 frames); the patch clears the extent before the data event fires.*
+
 - **Reproduced in the app:** demo camera, `--api`, plan sizes 40 then 104 frames: layer shape `[104,...]` but
   `/napari/dims` nsteps stuck at `[40,...]`.
 - **Fix:** `glados_pycromanager/GUI/napari_extent_patch.py`, `install_extent_patch()` wraps `Layer._update_dims` (every

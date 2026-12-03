@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 360" width="900" height="360" font-family="Segoe UI, Arial, sans-serif"><defs><marker id="arn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2b6cb0"/></marker><marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2f855a"/></marker><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#c53030"/></marker><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#b7791f"/></marker><marker id="arx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#718096"/></marker></defs><rect x="0" y="0" width="900" height="360" fill="#ffffff"/><text x="10" y="26" font-size="17" font-weight="bold" fill="#1a202c" text-anchor="start">Reproduction with a scratch AppData-style RT node (about 5-7 s)</text>
+<rect x="10" y="44" width="205" height="56" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="112.5" y="68.0" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">1  create node</text>
+<text x="112.5" y="85.0" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">with one kwarg a</text>
+<rect x="235" y="44" width="205" height="56" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="337.5" y="68.0" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">2  build the</text>
+<text x="337.5" y="85.0" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">RTAnalysisPanel</text>
+<rect x="460" y="44" width="205" height="56" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="562.5" y="68.0" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">3  rewrite the node</text>
+<text x="562.5" y="85.0" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">to take a, b</text>
+<rect x="685" y="44" width="205" height="56" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="787.5" y="68.0" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">4  call reload_all_</text>
+<text x="787.5" y="85.0" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">node_modules()</text>
+<path d="M215 72 L225.0 72.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="234,72 225.0,77.0 225.0,67.0" fill="#718096"/>
+<path d="M440 72 L450.0 72.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="459,72 450.0,77.0 450.0,67.0" fill="#718096"/>
+<path d="M665 72 L675.0 72.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="684,72 675.0,77.0 675.0,67.0" fill="#718096"/>
+<rect x="10" y="124" width="180" height="36" rx="6" fill="#f1f3f5" stroke="#718096" stroke-width="1.5"/>
+<text x="100.0" y="146.6" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">After step 4</text>
+<rect x="200" y="124" width="340" height="36" rx="6" fill="#fde8e8" stroke="#c53030" stroke-width="1.5"/>
+<text x="370.0" y="146.6" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">Before the fix</text>
+<rect x="550" y="124" width="340" height="36" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="720.0" y="146.6" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">After the fix</text>
+<rect x="10" y="168" width="180" height="44" rx="6" fill="#ffffff" stroke="#718096" stroke-width="1.5"/>
+<text x="100.0" y="194.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">reqKwargsFromFunction</text>
+<rect x="200" y="168" width="340" height="44" rx="6" fill="#fde8e8" stroke="#c53030" stroke-width="1.5"/>
+<text x="370.0" y="194.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">['a']</text>
+<rect x="550" y="168" width="340" height="44" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="720.0" y="194.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">['a', 'b']</text>
+<rect x="10" y="220" width="180" height="44" rx="6" fill="#ffffff" stroke="#718096" stroke-width="1.5"/>
+<text x="100.0" y="246.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">panel widgets</text>
+<rect x="200" y="220" width="340" height="44" rx="6" fill="#fde8e8" stroke="#c53030" stroke-width="1.5"/>
+<text x="370.0" y="246.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">only a</text>
+<rect x="550" y="220" width="340" height="44" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="720.0" y="246.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">a and b</text>
+<rect x="10" y="272" width="180" height="44" rx="6" fill="#ffffff" stroke="#718096" stroke-width="1.5"/>
+<text x="100.0" y="298.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">node resolves to</text>
+<rect x="200" y="272" width="340" height="44" rx="6" fill="#fde8e8" stroke="#c53030" stroke-width="1.5"/>
+<text x="370.0" y="298.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">bare-stem module ReproNode</text>
+<rect x="550" y="272" width="340" height="44" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="720.0" y="298.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">...Real_Time_Analysis.appdata.ReproNode</text>
+<text x="10" y="346" font-size="13" font-weight="normal" fill="#4a5568" text-anchor="start">Check made with the scratch script only; not yet tried in the running app.</text></svg>

@@ -15,6 +15,9 @@
 - **Verified:** full suite 1702 passed; `r1x3 > z5 > t13` run in the real app (PyMMCorePlus demo and Python backend) through the
   API. **Java backend NOT tested** (no running Micro-Manager on the dev laptop).
 
+![MDA panel with the new Loop order table](img/2026-12-02_mda-loop-order_default.png)
+*The Loop order table in the MDA panel (bottom left): Repeat r2 (count 3), XY positions (p), Repeat r1 (count 10), more rows below the scrollbar. The line under it reads `r2×3 > r1×10 > z×3 > t×13 = 1170 frames`. The Storage bar at the top has the "Store metadata" box ticked (next note).*
+
 ## Details
 
 ### Why the plan model looks the way it does
@@ -34,9 +37,19 @@ Exploration (three read-only `Explore` agents, then two library checks) found:
   mapping.
 - With no repeats, `build_plan` returns the plain `MDASequence`, so every existing plan keeps its old code path.
 
+![Plan model: loop_order, product over levels, flat event list, repeat key as axis name](img/2026-12-02_repeat-plan-model.svg)
+*`loop_order` (outermost first) goes through `MDAPlan._generate()`, which walks `itertools.product` over every level and copies the base sequence's event per hit; the result is one flat event list for one acquisition. The repeat key is the axis name in every layer.*
+
 ### Timing rules (the accepted limitation)
 - At most one timed level per plan (the Time axis or one repeat with an interval). `MDAPlan.problems(...)` explains why a plan
   cannot run; the panel shows it and refuses Acquire, the API answers 400.
+
+![Panel message when Time and repeat r2 both have an interval](img/2026-12-02_mda-loop-order_two-timed-loops-refused.png)
+*The refused case: Time has Interval 1000 ms and Repeat r2 has Interval 5 s, so the panel prints "Only one loop can have an interval; r2, Time all have one." under the plan line.*
+
+![Timing rules: min_start_time per pass, combiner fusion, refusals](img/2026-12-02_repeat-timing-rules.svg)
+*The rules below as a picture: per-pass start times, why the stock combiner would fuse the passes, and what `problems()` refuses per backend.*
+
 - PyMMCorePlus: pass k gets `min_start_time = k x interval`, and the first event of each fresh pass gets `reset_event_timer=True`.
 - pymmcore-plus' `EventCombiner` keeps two events apart only if their `t` index differs **and** their start time differs, so passes of
   a timed repeat with no time loop inside would be fused into one hardware burst. The registered engine therefore overrides
@@ -78,5 +91,9 @@ Exploration (three read-only `Explore` agents, then two library checks) found:
 - **Java backend untested** end to end (repeat plans, timed outer repeat).
 - The loop table's rows are tall (dock stylesheet item padding; `setDefaultSectionSize` / `setMinimumSectionSize` on the vertical
   header had no effect), so about four loops show before it scrolls. Only a horizontal-scrollbar-off policy was kept.
+
+  ![Loop order table scrolled to the Z row](img/2026-12-02_mda-loop-order_scrolled.png)
+  *Same table scrolled down: Repeat r2, XY positions, Repeat r1, then the Z (z) row with its count 3 shown greyed. The vertical scrollbar shows the table is longer than the visible area.*
+
 - The panel was checked in an offscreen render and through the API, **not clicked through by hand**.
 - A timed repeat inside another loop is impossible on the pycromanager backends (library limit, refused with a message).

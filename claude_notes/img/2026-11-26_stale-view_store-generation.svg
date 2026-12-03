@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" width="900" height="560" font-family="Segoe UI, Arial, sans-serif"><defs><marker id="arn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2b6cb0"/></marker><marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2f855a"/></marker><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#c53030"/></marker><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#b7791f"/></marker><marker id="arx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#718096"/></marker></defs><rect x="0" y="0" width="900" height="560" fill="#ffffff"/><text x="10" y="26" font-size="17" font-weight="bold" fill="#1a202c" text-anchor="start">Second MDA with the same dimensions: why the view showed the previous MDA</text>
+<rect x="10" y="44" width="430" height="30" rx="6" fill="#fde8e8" stroke="#c53030" stroke-width="1.5"/>
+<text x="225.0" y="63.5" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">BEFORE: shape + dtype checks only</text>
+<rect x="460" y="44" width="430" height="30" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="675.0" y="63.5" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">AFTER: a store belongs to one acquisition</text>
+<rect x="10" y="92" width="430" height="72" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="225.0" y="124.0" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">Acquire again, same dimensions as the last MDA</text>
+<text x="225.0" y="141.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">the plan is assigned to _mdaModeParams</text>
+<rect x="460" y="92" width="430" height="72" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="675.0" y="124.0" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">Acquire: _mdaModeParams setter bumps</text>
+<text x="675.0" y="141.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">_mdaModeParamsGeneration</text>
+<path d="M225.0 164 L225.0 178.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="225.0,187 220.0,178.0 230.0,178.0" fill="#718096"/>
+<path d="M675.0 164 L675.0 178.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="675.0,187 670.0,178.0 680.0,178.0" fill="#718096"/>
+<rect x="10" y="188" width="430" height="84" rx="6" fill="#fde8e8" stroke="#c53030" stroke-width="1.5"/>
+<text x="225.0" y="217.6" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">_discard_mismatched_mda_zarr compared shape + dtype</text>
+<text x="225.0" y="234.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">same shape: the previous MDA store, still full of</text>
+<text x="225.0" y="251.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">its frames, was reused</text>
+<rect x="460" y="188" width="430" height="84" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="675.0" y="217.6" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">_create_mda_zarr stamps the store with that generation;</text>
+<text x="675.0" y="234.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">_discard_mismatched_mda_zarr also drops a store of an</text>
+<text x="675.0" y="251.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">older generation (same acquisition keeps its store)</text>
+<path d="M225.0 272 L225.0 286.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="225.0,295 220.0,286.0 230.0,286.0" fill="#718096"/>
+<path d="M675.0 272 L675.0 286.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="675.0,295 670.0,286.0 680.0,286.0" fill="#718096"/>
+<rect x="10" y="296" width="430" height="84" rx="6" fill="#fde8e8" stroke="#c53030" stroke-width="1.5"/>
+<text x="225.0" y="325.6" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">_layer_matches_plan compared shape + dtype</text>
+<text x="225.0" y="342.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">a layer still showing the OLD store matched while</text>
+<text x="225.0" y="359.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">new frames went to a new one (pre-created, MMCORE_PLUS)</text>
+<rect x="460" y="296" width="430" height="84" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="675.0" y="325.6" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">_layer_matches_plan(..., store=) also needs</text>
+<text x="675.0" y="342.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">layer.data is store; both reuse sites pass</text>
+<text x="675.0" y="359.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">_current_store(...)</text>
+<path d="M225.0 380 L225.0 394.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="225.0,403 220.0,394.0 230.0,394.0" fill="#718096"/>
+<path d="M675.0 380 L675.0 394.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="675.0,403 670.0,394.0 680.0,394.0" fill="#718096"/>
+<rect x="10" y="404" width="430" height="60" rx="6" fill="#fde8e8" stroke="#c53030" stroke-width="1.5"/>
+<text x="225.0" y="438.6" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">real-time view shows the previous MDA</text>
+<rect x="460" y="404" width="430" height="60" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="675.0" y="438.6" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">real-time view shows this MDA</text>
+<text x="10" y="500" font-size="13" font-weight="normal" fill="#4a5568" text-anchor="start">Fix 1 (this figure) handled same-size repeats. The user then reported it again for a different XY size: see the layer figure below.</text>
+<text x="10" y="520" font-size="13" font-weight="normal" fill="#4a5568" text-anchor="start">File: glados_pycromanager/GUI/napariGlados.py. Not tried in the GUI or on hardware.</text></svg>

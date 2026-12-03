@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" width="900" height="520" font-family="Segoe UI, Arial, sans-serif"><defs><marker id="arn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2b6cb0"/></marker><marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2f855a"/></marker><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#c53030"/></marker><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#b7791f"/></marker><marker id="arx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#718096"/></marker></defs><rect x="0" y="0" width="900" height="520" fill="#ffffff"/><text x="10" y="26" font-size="17" font-weight="bold" fill="#1a202c" text-anchor="start">Why neither session found shortcuts.py: both looked in a stale checkout</text>
+<rect x="10" y="44" width="880" height="64" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="450.0" y="72.0" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">Reality: origin/main (b7a7bf9) already had glados_pycromanager/shortcuts.py</text>
+<text x="450.0" y="89.0" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">added by the UI-improvements PR #21, together with GUI/startup.py and the windowed gladosw.exe</text>
+<text x="10" y="140" font-size="13" font-weight="bold" fill="#2b6cb0" text-anchor="start">Session A (5931427c), checkout: claude_optimization</text>
+<rect x="10" y="150" width="205" height="78" rx="6" fill="#fde8e8" stroke="#c53030" stroke-width="1.5"/>
+<text x="112.5" y="176.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">Grep "shortcut" in the</text>
+<text x="112.5" y="193.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">working tree: only</text>
+<text x="112.5" y="210.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">UserManual.md, nodz_main.py</text>
+<rect x="235" y="150" width="205" height="78" rx="6" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.5"/>
+<text x="337.5" y="176.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">no script found, so it</text>
+<text x="337.5" y="193.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">hand-made 2 .lnk files:</text>
+<text x="337.5" y="210.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">cmd /k + conda GladosEnv</text>
+<rect x="460" y="150" width="205" height="78" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="562.5" y="176.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">user: "it is shortcuts.py".</text>
+<text x="562.5" y="193.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">git fetch + ls-tree</text>
+<text x="562.5" y="210.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">origin/main finds it</text>
+<rect x="685" y="150" width="205" height="78" rx="6" fill="#f1f3f5" stroke="#718096" stroke-width="1.5"/>
+<text x="787.5" y="176.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">could not run it from</text>
+<text x="787.5" y="193.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">claude_optimization;</text>
+<text x="787.5" y="210.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">deleted the 2 .lnk on request</text>
+<path d="M215 189 L225.0 189.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="234,189 225.0,194.0 225.0,184.0" fill="#718096"/>
+<path d="M440 189 L450.0 189.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="459,189 450.0,194.0 450.0,184.0" fill="#718096"/>
+<path d="M665 189 L675.0 189.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="684,189 675.0,194.0 675.0,184.0" fill="#718096"/>
+<text x="10" y="262" font-size="13" font-weight="bold" fill="#2b6cb0" text-anchor="start">Session B (cd028f70), local main at cbe6547 (behind origin/main b7a7bf9)</text>
+<rect x="10" y="272" width="205" height="78" rx="6" fill="#fde8e8" stroke="#c53030" stroke-width="1.5"/>
+<text x="112.5" y="307.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">no shortcuts.py in the</text>
+<text x="112.5" y="324.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">tree; never ran git fetch</text>
+<rect x="235" y="272" width="205" height="78" rx="6" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.5"/>
+<text x="337.5" y="298.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">searched history: found it</text>
+<text x="337.5" y="315.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">on origin/docs/uv-install</text>
+<text x="337.5" y="332.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">(d2fad19 ... bf22662)</text>
+<rect x="460" y="272" width="205" height="78" rx="6" fill="#fde8e8" stroke="#c53030" stroke-width="1.5"/>
+<text x="562.5" y="298.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">concluded "not on main,</text>
+<text x="562.5" y="315.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">only on an unmerged</text>
+<text x="562.5" y="332.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">branch"  (wrong)</text>
+<rect x="685" y="272" width="205" height="78" rx="6" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.5"/>
+<text x="787.5" y="298.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">switched to docs/uv-install,</text>
+<text x="787.5" y="315.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">ran install_windows.bat /y:</text>
+<text x="787.5" y="332.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">shortcuts written</text>
+<path d="M215 311 L225.0 311.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="234,311 225.0,316.0 225.0,306.0" fill="#718096"/>
+<path d="M440 311 L450.0 311.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="459,311 450.0,316.0 450.0,306.0" fill="#718096"/>
+<path d="M665 311 L675.0 311.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="684,311 675.0,316.0 675.0,306.0" fill="#718096"/>
+<rect x="10" y="382" width="880" height="56" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="450.0" y="406.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">Next time: git fetch first, then git ls-tree -r origin/main,</text>
+<text x="450.0" y="423.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">before concluding that a file does not exist.</text>
+<text x="10" y="466" font-size="13" font-weight="normal" fill="#4a5568" text-anchor="start">Also in session B: cmd //c "install_windows.bat /y" from Bash failed with "not recognized"</text>
+<text x="10" y="485" font-size="13" font-weight="normal" fill="#4a5568" text-anchor="start">(the harness blocks bare batch files in the cwd); PowerShell with cmd /c ".\install_windows.bat /y" worked.</text>
+<text x="10" y="504" font-size="13" font-weight="normal" fill="#4a5568" text-anchor="start">Today git log shows shortcuts.py and install_windows.bat on main (bf22662 is the install commit).</text></svg>

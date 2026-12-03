@@ -9,6 +9,9 @@
   since deleted). The PR also carried `8cae9dd` (`mda.armed`), which sat on local `main` but had never been pushed to `origin/main`.
 - **Not verified:** Java backend, MATLAB client, hand-clicking the loop table.
 
+![Session timeline](img/2026-12-02_session-timeline.svg)
+*Asks, decisions, interruptions and corrections by the user (top lane), what Claude did (middle) and the git/PR events (bottom), left to right. The red outline marks the three corrections after the first delivery.*
+
 ## Details
 
 ### Git hiccups (the user interrupted twice)
@@ -27,6 +30,9 @@
 - An offscreen screenshot script died printing ` ` to a cp1252 console (after the PNG was saved; harmless).
 
 ### Verification in the running app
+![What was checked and what was not](img/2026-12-02_verification-matrix.svg)
+*Verified items against the open items: Java backend and MATLAB client were not tested, the loop table was only seen in offscreen renders.*
+
 Driven through the Python API client (`GladosClient.connect`; there is no module-level `connect`). The app was started as
 `python -m glados_pycromanager.GUI.GUI_napari --auto-demo --api --api-port 8791 --allow-second-instance` (PyMMCorePlus), and a second
 instance on the Python backend with `MMConfig_demo.cfg` (port 8792). Both were stopped afterwards by killing the port's owner (hence

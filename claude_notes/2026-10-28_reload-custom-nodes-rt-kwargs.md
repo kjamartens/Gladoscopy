@@ -13,6 +13,9 @@
     pre-reload code.
 - **Tests:** 27 passed in 12.96 s (`test_plugin_discovery.py`, `test_rt_analysis_panel.py`). Nothing committed.
 
+![Flow of Reload Glados Custom Nodes before and after the fix](img/2026-10-28_reload-nodes_before-after.svg)
+*The reload kept the bare-stem module and never told the panel; the fix purges it and notifies a listener.*
+
 ## Details
 
 ### Reproduction
@@ -23,6 +26,9 @@ A scratch script created a temporary AppData-style RT node with one kwarg `a`, b
 - **After the fix:** it returns `['a', 'b']`, both widgets are shown, and the node resolves to
   `...Real_Time_Analysis.appdata.ReproNode`.
 - **Runtime:** ~5–7 s.
+
+![Reproduction steps and results](img/2026-10-28_reload-nodes_repro.svg)
+*The scratch reproduction and what it reported before and after the fix.*
 
 ### Changes
 - `glados_pycromanager/plugins/discovery.py`: adds the purge and the reload listeners; listeners are called at the
@@ -46,6 +52,9 @@ A scratch script created a temporary AppData-style RT node with one kwarg `a`, b
 - A wider run of 5 related test files took 55 s: 53 passed, 1 failed. The failure is
   `test_node_metadata_cache::test_real_nodes_still_report_their_kwargs`, caused by the user's uncommitted
   `WindowTaperStrength2` test edit in `FFT_im.py`, not by this change.
+
+![What is and is not refreshed after a reload](img/2026-10-28_reload-nodes_scope.svg)
+*What a reload now refreshes, and the two things it does not.*
 
 ### Open items
 - RT nodes already placed in a Nodz graph keep their old parameter dialogs after a reload.

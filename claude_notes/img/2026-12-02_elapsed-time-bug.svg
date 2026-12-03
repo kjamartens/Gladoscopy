@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 500" width="900" height="500" font-family="Segoe UI, Arial, sans-serif" font-size="13">
+<rect x="0" y="0" width="900" height="500" fill="#ffffff"/>
+<text x="20" y="28" font-size="17" font-weight="bold" fill="#1a202c">The elapsed-time bug: the column restarted at every burst</text>
+<text x="20" y="48" fill="#4a5568">Schematic. Burst end values are from the user's file (28...118, then 31...122; frame 10 = 200.8 ms); points in between are interpolated.</text>
+<line x1="80" y1="400" x2="840" y2="400" stroke="#4a5568" stroke-width="1.5"/>
+<line x1="80" y1="90" x2="80" y2="400" stroke="#4a5568" stroke-width="1.5"/>
+<line x1="75" y1="400.0" x2="840" y2="400.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="70" y="404.0" text-anchor="end" fill="#4a5568">0</text>
+<line x1="75" y1="300.0" x2="840" y2="300.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="70" y="304.0" text-anchor="end" fill="#4a5568">100</text>
+<line x1="75" y1="200.0" x2="840" y2="200.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="70" y="204.0" text-anchor="end" fill="#4a5568">200</text>
+<line x1="75" y1="100.0" x2="840" y2="100.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="70" y="104.0" text-anchor="end" fill="#4a5568">300</text>
+<text x="20" y="85" fill="#4a5568">ms</text>
+<line x1="100" y1="400" x2="100" y2="405" stroke="#4a5568"/>
+<text x="100" y="421" text-anchor="middle" fill="#4a5568">0</text>
+<line x1="290" y1="400" x2="290" y2="405" stroke="#4a5568"/>
+<text x="290" y="421" text-anchor="middle" fill="#4a5568">5</text>
+<line x1="442" y1="400" x2="442" y2="405" stroke="#4a5568"/>
+<text x="442" y="421" text-anchor="middle" fill="#4a5568">9</text>
+<line x1="480" y1="400" x2="480" y2="405" stroke="#4a5568"/>
+<text x="480" y="421" text-anchor="middle" fill="#4a5568">10</text>
+<line x1="670" y1="400" x2="670" y2="405" stroke="#4a5568"/>
+<text x="670" y="421" text-anchor="middle" fill="#4a5568">15</text>
+<line x1="822" y1="400" x2="822" y2="405" stroke="#4a5568"/>
+<text x="822" y="421" text-anchor="middle" fill="#4a5568">19</text>
+<text x="460" y="442" text-anchor="middle" fill="#1a202c">frame index</text>
+<rect x="88" y="92" width="366" height="306" fill="#ebf4ff" opacity="0.7"/>
+<rect x="468" y="92" width="366" height="306" fill="#ebf4ff" opacity="0.7"/>
+<text x="271.0" y="110" text-anchor="middle" fill="#2b6cb0" font-weight="bold">burst 1 (frames 0-9)</text>
+<text x="651.0" y="110" text-anchor="middle" fill="#2b6cb0" font-weight="bold">burst 2 (frames 10-19)</text>
+<polyline points="100.0,372.0 138.0,362.0 176.0,352.0 214.0,342.0 252.0,332.0 290.0,322.0 328.0,312.0 366.0,302.0 404.0,292.0 442.0,282.0" fill="none" stroke="#c53030" stroke-width="2"/>
+<circle cx="100.0" cy="372.0" r="3.5" fill="#c53030"/>
+<circle cx="138.0" cy="362.0" r="3.5" fill="#c53030"/>
+<circle cx="176.0" cy="352.0" r="3.5" fill="#c53030"/>
+<circle cx="214.0" cy="342.0" r="3.5" fill="#c53030"/>
+<circle cx="252.0" cy="332.0" r="3.5" fill="#c53030"/>
+<circle cx="290.0" cy="322.0" r="3.5" fill="#c53030"/>
+<circle cx="328.0" cy="312.0" r="3.5" fill="#c53030"/>
+<circle cx="366.0" cy="302.0" r="3.5" fill="#c53030"/>
+<circle cx="404.0" cy="292.0" r="3.5" fill="#c53030"/>
+<circle cx="442.0" cy="282.0" r="3.5" fill="#c53030"/>
+<polyline points="480.0,369.0 518.0,358.9 556.0,348.8 594.0,338.7 632.0,328.6 670.0,318.4 708.0,308.3 746.0,298.2 784.0,288.1 822.0,278.0" fill="none" stroke="#c53030" stroke-width="2"/>
+<circle cx="480.0" cy="369.0" r="3.5" fill="#c53030"/>
+<circle cx="518.0" cy="358.9" r="3.5" fill="#c53030"/>
+<circle cx="556.0" cy="348.8" r="3.5" fill="#c53030"/>
+<circle cx="594.0" cy="338.7" r="3.5" fill="#c53030"/>
+<circle cx="632.0" cy="328.6" r="3.5" fill="#c53030"/>
+<circle cx="670.0" cy="318.4" r="3.5" fill="#c53030"/>
+<circle cx="708.0" cy="308.3" r="3.5" fill="#c53030"/>
+<circle cx="746.0" cy="298.2" r="3.5" fill="#c53030"/>
+<circle cx="784.0" cy="288.1" r="3.5" fill="#c53030"/>
+<circle cx="822.0" cy="278.0" r="3.5" fill="#c53030"/>
+<polyline points="100.0,400.0 138.0,390.0 176.0,380.0 214.0,370.0 252.0,359.9 290.0,349.9 328.0,339.9 366.0,329.9 404.0,319.9 442.0,309.9" fill="none" stroke="#2f855a" stroke-width="2"/>
+<circle cx="100.0" cy="400.0" r="3.5" fill="#2f855a"/>
+<circle cx="138.0" cy="390.0" r="3.5" fill="#2f855a"/>
+<circle cx="176.0" cy="380.0" r="3.5" fill="#2f855a"/>
+<circle cx="214.0" cy="370.0" r="3.5" fill="#2f855a"/>
+<circle cx="252.0" cy="359.9" r="3.5" fill="#2f855a"/>
+<circle cx="290.0" cy="349.9" r="3.5" fill="#2f855a"/>
+<circle cx="328.0" cy="339.9" r="3.5" fill="#2f855a"/>
+<circle cx="366.0" cy="329.9" r="3.5" fill="#2f855a"/>
+<circle cx="404.0" cy="319.9" r="3.5" fill="#2f855a"/>
+<circle cx="442.0" cy="309.9" r="3.5" fill="#2f855a"/>
+<polyline points="480.0,199.2 518.0,189.2 556.0,179.2 594.0,169.2 632.0,159.2 670.0,149.2 708.0,139.2 746.0,129.2 784.0,119.2 822.0,109.2" fill="none" stroke="#2f855a" stroke-width="2"/>
+<circle cx="480.0" cy="199.2" r="3.5" fill="#2f855a"/>
+<circle cx="518.0" cy="189.2" r="3.5" fill="#2f855a"/>
+<circle cx="556.0" cy="179.2" r="3.5" fill="#2f855a"/>
+<circle cx="594.0" cy="169.2" r="3.5" fill="#2f855a"/>
+<circle cx="632.0" cy="159.2" r="3.5" fill="#2f855a"/>
+<circle cx="670.0" cy="149.2" r="3.5" fill="#2f855a"/>
+<circle cx="708.0" cy="139.2" r="3.5" fill="#2f855a"/>
+<circle cx="746.0" cy="129.2" r="3.5" fill="#2f855a"/>
+<circle cx="784.0" cy="119.2" r="3.5" fill="#2f855a"/>
+<circle cx="822.0" cy="109.2" r="3.5" fill="#2f855a"/>
+<text x="104" y="362.0" fill="#c53030">28</text>
+<text x="436" y="272.0" fill="#c53030">118</text>
+<text x="488" y="359.0" fill="#c53030" font-weight="bold">31</text>
+<text x="814" y="268.0" fill="#c53030">122</text>
+<text x="420" y="189.152" fill="#2f855a" font-weight="bold">200.8</text>
+<line x1="461.0" y1="305.0" x2="461.0" y2="207.0" stroke="#4a5568" stroke-width="1.5" stroke-dasharray="4,3"/>
+<polygon points="461.0,200.0 457.0,210.0 465.0,210.0" fill="#4a5568"/>
+<text x="455.0" y="254.0" text-anchor="end" fill="#4a5568">gap between bursts</text>
+<rect x="590" y="140" width="250" height="1" fill="none"/>
+<line x1="140" y1="465" x2="170" y2="465" stroke="#c53030" stroke-width="2"/><circle cx="155" cy="465" r="3.5" fill="#c53030"/>
+<text x="178" y="470" fill="#1a202c">MM ElapsedTime-ms tag: restarts per burst (old column)</text>
+<line x1="140" y1="486" x2="170" y2="486" stroke="#2f855a" stroke-width="2"/><circle cx="155" cy="486" r="3.5" fill="#2f855a"/>
+<text x="178" y="491" fill="#1a202c">TimeReceivedByCore relative to the earliest frame: elapsed_time_ms now</text>
+</svg>

@@ -10,6 +10,9 @@
   PR #22 branch: 1498 passed. Nothing in this note was run on GitHub CI to green before the session ended; the user
   confirmed both PRs were merged.
 
+![Branch graph: external-api, stale-view, z-lock and msvc-runtime branches merging into main with numbered conflict and CI-fix points](img/2026-12-02_pr-merge-graph.svg)
+*Branches and merges from `git log` (hashes real). Red: merges with conflicts (1, 3); green: CI fix and the final PR #25 merge (5, 6). The legend gives the suite result for each step.*
+
 ## Details
 
 ### "Commit"
@@ -45,6 +48,9 @@ took #22's removal of the unused module-level `QtWebEngineWidgets` import (it br
 full suite 1498 passed. The temp worktree was removed afterwards.
 
 ### PR #25 CI failures (`b564bdf`)
+![Chain: spawn pickles by module and name, a node-module purge re-imports a different fit_worker, PicklingError, fixed with importlib.import_module](img/2026-12-02_ci-pickling-failure.svg)
+*Mechanism of failure 1 and its fix; failure 2 is noted under the figure.*
+
 1. **`PicklingError` in the z-lock fit worker** (`test_smlm_zfocus_lock_node`): spawn pickles `_worker_main` by
    module + name and checks identity, but `test_plugin_discovery` (and Plugins > Reload) purge node-folder modules
    from `sys.modules`, so the lookup re-imported a different `fit_worker`. Fix in

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="520" viewBox="0 0 900 520" font-family="Segoe UI, Arial, sans-serif"><title>PyMMCorePlus bind order before and after the fix</title><rect x="0" y="0" width="900" height="520" fill="#ffffff"/><text x="450" y="26" font-size="16" fill="#1a202c" text-anchor="middle" font-weight="bold">PyMMCorePlus launch: when the core is bound to MIL decides what gets cached</text>
+<rect x="10" y="42" width="435" height="410" rx="8" fill="#fdeaea" fill-opacity="0.55" stroke="#c53030" stroke-width="1" stroke-opacity="0.6"/>
+<text x="22" y="64" font-size="14" fill="#c53030" text-anchor="start" font-weight="bold">Before: set_core, then loadSystemConfiguration</text>
+<rect x="455" y="42" width="435" height="410" rx="8" fill="#e6f4ec" fill-opacity="0.55" stroke="#2f855a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="467" y="64" font-size="14" fill="#2f855a" text-anchor="start" font-weight="bold">After: loadSystemConfiguration, then set_core</text>
+<rect x="25" y="78" width="405" height="52" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="227.5" y="99.55" font-size="13" fill="#1a202c" text-anchor="middle">1. CMMCorePlus(mm_path=...)</text>
+<text x="227.5" y="117.55" font-size="13" fill="#1a202c" text-anchor="middle">no devices loaded yet</text>
+<path d="M227.0 130.0 L227.0 140.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M227.0 150.0 L222.0 140.0 L232.0 140.0 z" fill="#4a5568"/>
+<rect x="25" y="152" width="405" height="104" rx="6" fill="#fdeaea" stroke="#c53030" stroke-width="1.6"/>
+<text x="227.5" y="181.55" font-size="13" fill="#1a202c" text-anchor="middle" font-weight="bold">2. MILcore.set_core(mmc)</text>
+<text x="227.5" y="199.55" font-size="13" fill="#1a202c" text-anchor="middle">fires the Shared_data hardware-mirror callback:</text>
+<text x="227.5" y="217.55" font-size="13" fill="#1a202c" text-anchor="middle">exposure, pixel size, ROI are read through MIL</text>
+<text x="227.5" y="235.55" font-size="13" fill="#1a202c" text-anchor="middle">and MIL caches them. No camera yet: 0.0 is cached</text>
+<path d="M227.0 256.0 L227.0 266.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M227.0 276.0 L222.0 266.0 L232.0 266.0 z" fill="#4a5568"/>
+<rect x="25" y="278" width="405" height="56" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="227.5" y="301.55" font-size="13" fill="#1a202c" text-anchor="middle">3. mmc.loadSystemConfiguration(cfg)</text>
+<text x="227.5" y="319.55" font-size="13" fill="#1a202c" text-anchor="middle">camera appears, but the caches are not re-read</text>
+<path d="M227.0 334.0 L227.0 344.0" fill="none" stroke="#c53030" stroke-width="2"/>
+<path d="M227.0 354.0 L222.0 344.0 L232.0 344.0 z" fill="#c53030"/>
+<rect x="25" y="356" width="405" height="86" rx="6" fill="#fdeaea" stroke="#c53030" stroke-width="1.6"/>
+<text x="227.5" y="385.55" font-size="13" fill="#1a202c" text-anchor="middle" font-weight="bold">API /exposure and /pixel-size read 0.0</text>
+<text x="227.5" y="403.55" font-size="13" fill="#1a202c" text-anchor="middle">(frame metadata said 0.07786)</text>
+<text x="227.5" y="421.55" font-size="13" fill="#1a202c" text-anchor="middle">napari logs "Pixel size in MM set to 1"</text>
+<rect x="470" y="78" width="405" height="52" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="672.5" y="99.55" font-size="13" fill="#1a202c" text-anchor="middle">1. CMMCorePlus(mm_path=...)</text>
+<text x="672.5" y="117.55" font-size="13" fill="#1a202c" text-anchor="middle">no devices loaded yet</text>
+<path d="M672.0 130.0 L672.0 140.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M672.0 150.0 L667.0 140.0 L677.0 140.0 z" fill="#4a5568"/>
+<rect x="470" y="152" width="405" height="56" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="672.5" y="175.55" font-size="13" fill="#1a202c" text-anchor="middle">2. mmc.loadSystemConfiguration(cfg)</text>
+<text x="672.5" y="193.55" font-size="13" fill="#1a202c" text-anchor="middle">the camera is loaded</text>
+<path d="M672.0 208.0 L672.0 218.0" fill="none" stroke="#2f855a" stroke-width="2"/>
+<path d="M672.0 228.0 L667.0 218.0 L677.0 218.0 z" fill="#2f855a"/>
+<rect x="470" y="230" width="405" height="104" rx="6" fill="#e6f4ec" stroke="#2f855a" stroke-width="1.6"/>
+<text x="672.5" y="259.55" font-size="13" fill="#1a202c" text-anchor="middle" font-weight="bold">3. MILcore.set_core(mmc)</text>
+<text x="672.5" y="277.55" font-size="13" fill="#1a202c" text-anchor="middle">the mirror callback reads exposure, pixel size,</text>
+<text x="672.5" y="295.55" font-size="13" fill="#1a202c" text-anchor="middle">ROI from the loaded camera, so MIL caches</text>
+<text x="672.5" y="313.55" font-size="13" fill="#1a202c" text-anchor="middle">the real values</text>
+<path d="M672.0 334.0 L672.0 344.0" fill="none" stroke="#2f855a" stroke-width="2"/>
+<path d="M672.0 354.0 L667.0 344.0 L677.0 344.0 z" fill="#2f855a"/>
+<rect x="470" y="356" width="405" height="86" rx="6" fill="#e6f4ec" stroke="#2f855a" stroke-width="1.6"/>
+<text x="672.5" y="385.55" font-size="13" fill="#1a202c" text-anchor="middle" font-weight="bold">/pixel-size should read about 0.0779</text>
+<text x="672.5" y="403.55" font-size="13" fill="#1a202c" text-anchor="middle">Both launch paths changed:</text>
+<text x="672.5" y="421.55" font-size="13" fill="#1a202c" text-anchor="middle">CLI / --auto-demo and the start dialog</text>
+<rect x="10" y="466" width="880" height="44" rx="6" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.6"/>
+<text x="450.0" y="483.55" font-size="13" fill="#1a202c" text-anchor="middle">Open: the fix was verified on the demo core and from frame metadata, not retested on the real camera;</text>
+<text x="450.0" y="501.55" font-size="13" fill="#1a202c" text-anchor="middle">the user must restart from the branch and check /pixel-size.</text></svg>

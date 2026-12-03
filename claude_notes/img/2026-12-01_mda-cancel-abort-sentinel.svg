@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="480" viewBox="0 0 900 480" font-family="Segoe UI, Arial, sans-serif"><title>Stopping a pycromanager MDA: abort clears the sentinel</title><rect x="0" y="0" width="900" height="480" fill="#ffffff"/><text x="450" y="26" font-size="16" fill="#1a202c" text-anchor="middle" font-weight="bold">Stopping a pycromanager MDA: why abort() alone could hang</text>
+<rect x="20" y="44" width="860" height="200" rx="8" fill="#fdeaea" fill-opacity="0.55" stroke="#c53030" stroke-width="1" stroke-opacity="0.6"/>
+<text x="32" y="66" font-size="14" fill="#c53030" text-anchor="start" font-weight="bold">Before: Stop calls only acq.abort()</text>
+<text x="40" y="84" font-size="13" fill="#1a202c" text-anchor="start">Acquisition event queue, Stop pressed ~0.05 s in (the event thread had not yet taken the end sentinel):</text>
+<rect x="40" y="94" width="70" height="34" rx="3" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="75.0" y="115.55" font-size="13" fill="#1a202c" text-anchor="middle">ev 1</text>
+<rect x="116" y="94" width="70" height="34" rx="3" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="151.0" y="115.55" font-size="13" fill="#1a202c" text-anchor="middle">ev 2</text>
+<rect x="192" y="94" width="70" height="34" rx="3" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="227.0" y="115.55" font-size="13" fill="#1a202c" text-anchor="middle">ev 3</text>
+<rect x="268" y="94" width="50" height="34" rx="3" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="293.0" y="115.55" font-size="13" fill="#1a202c" text-anchor="middle">...</text>
+<rect x="324" y="94" width="100" height="34" rx="3" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="374.0" y="115.55" font-size="13" fill="#1a202c" text-anchor="middle">ev 10400</text>
+<rect x="430" y="94" width="70" height="34" rx="3" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.6"/>
+<text x="465.0" y="115.55" font-size="13" fill="#1a202c" text-anchor="middle">None</text>
+<text x="512" y="116" font-size="13" fill="#b7791f" text-anchor="start" font-weight="bold">&lt;- None = end sentinel</text>
+<path d="M120.0 134.0 L120.0 146.0" fill="none" stroke="#c53030" stroke-width="2"/>
+<path d="M120.0 156.0 L115.0 146.0 L125.0 146.0 z" fill="#c53030"/>
+<text x="132" y="150" font-size="13" fill="#c53030" text-anchor="start" font-weight="bold">abort() clears the queue, sentinel included</text>
+<rect x="40" y="162" width="380" height="64" rx="6" fill="#f1f3f5" stroke="#718096" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="230.0" y="198.55" font-size="13" fill="#1a202c" text-anchor="middle">queue is empty: no events, no sentinel</text>
+<path d="M420.0 194.0 L458.0 194.0" fill="none" stroke="#c53030" stroke-width="2"/>
+<path d="M468.0 194.0 L458.0 199.0 L458.0 189.0 z" fill="#c53030"/>
+<rect x="470" y="162" width="390" height="64" rx="6" fill="#fdeaea" stroke="#c53030" stroke-width="1.6"/>
+<text x="665.0" y="189.55" font-size="13" fill="#1a202c" text-anchor="middle">await_completion() waits forever</text>
+<text x="665.0" y="207.55" font-size="13" fill="#1a202c" text-anchor="middle">(reproduced at ~0.05 s)</text>
+<rect x="20" y="258" width="860" height="150" rx="8" fill="#e6f4ec" fill-opacity="0.55" stroke="#2f855a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="32" y="280" font-size="14" fill="#2f855a" text-anchor="start" font-weight="bold">After: MDAGlados.cancel_mda</text>
+<rect x="40" y="296" width="195" height="70" rx="6" fill="#e6f4ec" stroke="#2f855a" stroke-width="1.6"/>
+<text x="137.5" y="326.55" font-size="13" fill="#1a202c" text-anchor="middle">1. set</text>
+<text x="137.5" y="344.55" font-size="13" fill="#1a202c" text-anchor="middle">_mdaCancelRequested</text>
+<rect x="259" y="296" width="195" height="70" rx="6" fill="#e6f4ec" stroke="#2f855a" stroke-width="1.6"/>
+<text x="356.5" y="335.55" font-size="13" fill="#1a202c" text-anchor="middle">2. acq.abort()</text>
+<path d="M235.0 331.0 L247.0 331.0" fill="none" stroke="#2f855a" stroke-width="2"/>
+<path d="M257.0 331.0 L247.0 336.0 L247.0 326.0 z" fill="#2f855a"/>
+<rect x="478" y="296" width="195" height="70" rx="6" fill="#e6f4ec" stroke="#2f855a" stroke-width="1.6"/>
+<text x="575.5" y="335.55" font-size="13" fill="#1a202c" text-anchor="middle">3. acq.mark_finished()</text>
+<path d="M454.0 331.0 L466.0 331.0" fill="none" stroke="#2f855a" stroke-width="2"/>
+<path d="M476.0 331.0 L466.0 336.0 L466.0 326.0 z" fill="#2f855a"/>
+<rect x="697" y="296" width="195" height="70" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="794.5" y="317.55" font-size="13" fill="#1a202c" text-anchor="middle">worker returns: a later</text>
+<text x="794.5" y="335.55" font-size="13" fill="#1a202c" text-anchor="middle">engine error is logged</text>
+<text x="794.5" y="353.55" font-size="13" fill="#1a202c" text-anchor="middle">as a cancel</text>
+<path d="M673.0 331.0 L685.0 331.0" fill="none" stroke="#2f855a" stroke-width="2"/>
+<path d="M695.0 331.0 L685.0 336.0 L685.0 326.0 z" fill="#2f855a"/>
+<text x="40" y="392" font-size="13" fill="#1a202c" text-anchor="start">The worker's post-with stop_sequence_acquisition() then stops the camera (abort() returns without stopping it).</text>
+<rect x="20" y="418" width="860" height="44" rx="6" fill="#f1f3f5" stroke="#718096" stroke-width="1.6"/>
+<text x="450.0" y="435.55" font-size="13" fill="#1a202c" text-anchor="middle">Verified on the real engine: Stop at 0, 0.05, 0.2, 0.5 and 1.5 s all end as a clean cancel;</text>
+<text x="450.0" y="453.55" font-size="13" fill="#1a202c" text-anchor="middle">an uncancelled 200-frame run still records all 200 frames.</text></svg>

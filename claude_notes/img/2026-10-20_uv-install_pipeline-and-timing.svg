@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 410" width="900" height="410" font-family="Segoe UI, Arial, sans-serif"><defs><marker id="arn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2b6cb0"/></marker><marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2f855a"/></marker><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#c53030"/></marker><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#b7791f"/></marker><marker id="arx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#718096"/></marker></defs><rect x="0" y="0" width="900" height="410" fill="#ffffff"/><text x="10" y="26" font-size="17" font-weight="bold" fill="#1a202c" text-anchor="start">install_windows.bat: the cold clean-room install (900 s)</text>
+<rect x="10" y="50" width="205" height="84" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="112.5" y="79.5" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">install_windows.bat</text>
+<text x="112.5" y="96.5" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">needs git + uv</text>
+<text x="112.5" y="113.5" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">/y = unattended</text>
+<rect x="235" y="50" width="205" height="84" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="337.5" y="79.5" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">uv venv --python 3.13</text>
+<text x="337.5" y="96.5" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">--seed .venv</text>
+<text x="337.5" y="113.5" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">uv fetches Python 3.13.14</text>
+<rect x="460" y="50" width="205" height="84" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="562.5" y="79.5" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">uv pip install</text>
+<text x="562.5" y="96.5" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">--compile-bytecode -e .</text>
+<text x="562.5" y="113.5" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">230 packages</text>
+<rect x="685" y="50" width="205" height="84" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="787.5" y="79.5" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">install_check stamp</text>
+<text x="787.5" y="96.5" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">shortcuts install</text>
+<text x="787.5" y="113.5" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">3 shortcuts created</text>
+<path d="M215 92 L226.0 92.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="235,92 226.0,97.0 226.0,87.0" fill="#718096"/>
+<path d="M440 92 L451.0 92.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="460,92 451.0,97.0 451.0,87.0" fill="#718096"/>
+<path d="M665 92 L676.0 92.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="685,92 676.0,97.0 676.0,87.0" fill="#718096"/>
+<text x="10" y="170" font-size="13" font-weight="bold" fill="#718096" text-anchor="start">Where the 900 s went (bar to scale, 15 min)</text>
+<rect x="20" y="182" width="475.9" height="54" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="257.95" y="205.1" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">download, 230 pkgs</text>
+<text x="257.95" y="222.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">8.3 min</text>
+<rect x="495.9" y="182" width="114.7" height="54" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="553.25" y="205.1" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">install</text>
+<text x="553.25" y="222.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">2 min</text>
+<rect x="610.6" y="182" width="154.8" height="54" rx="6" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.5"/>
+<text x="688.0" y="205.1" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">bytecode</text>
+<text x="688.0" y="222.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">2.7 min</text>
+<rect x="765.4000000000001" y="182" width="114.7" height="54" rx="6" fill="#f1f3f5" stroke="#718096" stroke-width="1.5"/>
+<text x="822.7500000000001" y="205.1" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">rest</text>
+<text x="822.7500000000001" y="222.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">~2 min, not itemised</text>
+<text x="20" y="262" font-size="13" font-weight="normal" fill="#4a5568" text-anchor="start">0</text>
+<text x="880" y="262" font-size="13" font-weight="normal" fill="#4a5568" text-anchor="end">15 min</text>
+<text x="10" y="300" font-size="13" font-weight="bold" fill="#718096" text-anchor="start">Results after the fixes</text>
+<rect x="10" y="312" width="205" height="66" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="112.5" y="341.1" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">cold install_windows.bat /y</text>
+<text x="112.5" y="358.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">900 s</text>
+<rect x="235" y="312" width="205" height="66" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="337.5" y="341.1" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">make dev on a clean uv install</text>
+<text x="337.5" y="358.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">52 s</text>
+<rect x="460" y="312" width="205" height="66" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="562.5" y="341.1" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">fast test suite</text>
+<text x="562.5" y="358.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">1482 + 1 passed, ~70 s</text>
+<rect x="685" y="312" width="205" height="66" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="787.5" y="341.1" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">GUI smoke launch</text>
+<text x="787.5" y="358.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">ready in 9.7 s</text>
+<text x="10" y="400" font-size="13" font-weight="normal" fill="#4a5568" text-anchor="start">Clean room: fresh git init copy, PATH = Windows + Git + copied uv.exe, cold UV_CACHE_DIR, redirected APPDATA.</text></svg>

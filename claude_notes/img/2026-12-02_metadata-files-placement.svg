@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 350" width="900" height="350" font-family="Segoe UI, Arial, sans-serif" font-size="14">
+  <rect x="0" y="0" width="900" height="350" fill="#ffffff"/>
+  <text x="20" y="28" font-size="17" font-weight="bold" fill="#1a202c">Where the two side-car files go</text>
+
+  <!-- before -->
+  <rect x="20" y="44" width="410" height="200" rx="6" fill="#fff5f5" stroke="#c53030" stroke-width="2"/>
+  <text x="34" y="68" font-weight="bold" fill="#c53030">Before (first delivery): beside the folder</text>
+  <g stroke="#718096" stroke-width="1.5">
+    <rect x="40" y="82" width="160" height="30" rx="4" fill="#fefcbf"/>
+    <rect x="40" y="130" width="250" height="28" rx="4" fill="#ffffff"/>
+    <rect x="40" y="164" width="250" height="28" rx="4" fill="#ffffff"/>
+  </g>
+  <g fill="#1a202c">
+    <text x="50" y="102">test_1/   (dataset)</text>
+    <text x="50" y="149">test_1_metadata.json</text>
+    <text x="50" y="183">test_1_frames.csv</text>
+  </g>
+  <text x="34" y="216" fill="#4a5568" font-size="13">siblings of the dataset folder, as in the user's</text>
+  <text x="34" y="233" fill="#4a5568" font-size="13">Explorer screenshot</text>
+
+  <!-- after -->
+  <rect x="470" y="44" width="410" height="200" rx="6" fill="#f0fff4" stroke="#2f855a" stroke-width="2"/>
+  <text x="484" y="68" font-weight="bold" fill="#2f855a">Now: inside the dataset folder</text>
+  <rect x="490" y="82" width="370" height="144" rx="4" fill="#fefcbf" stroke="#718096" stroke-width="1.5"/>
+  <text x="500" y="102" fill="#1a202c">test_1/</text>
+  <g stroke="#718096" stroke-width="1.5" fill="#ffffff">
+    <rect x="520" y="112" width="250" height="28" rx="4"/>
+    <rect x="520" y="146" width="250" height="28" rx="4"/>
+    <rect x="520" y="180" width="250" height="28" rx="4" fill="#f7fafc"/>
+  </g>
+  <g fill="#1a202c">
+    <text x="530" y="131">test_1_metadata.json</text>
+    <text x="530" y="165">test_1_frames.csv</text>
+    <text x="530" y="199" fill="#4a5568">NDTiff files (reader ignores the two above)</text>
+  </g>
+  <text x="484" y="238" fill="#4a5568" font-size="13">sidecar_paths() asks the disk if the path is a folder</text>
+
+  <!-- single file -->
+  <rect x="20" y="262" width="860" height="72" rx="6" fill="#fffaf0" stroke="#b7791f" stroke-width="1.5"/>
+  <text x="34" y="286" font-weight="bold" fill="#1a202c">A single-file dataset still gets them next to it</text>
+  <g stroke="#718096" stroke-width="1.5" fill="#ffffff">
+    <rect x="34" y="296" width="150" height="28" rx="4"/>
+    <rect x="204" y="296" width="200" height="28" rx="4"/>
+    <rect x="424" y="296" width="170" height="28" rx="4"/>
+  </g>
+  <g fill="#1a202c" font-size="13">
+    <text x="44" y="315">run.ome.tiff</text>
+    <text x="214" y="315">run_metadata.json</text>
+    <text x="434" y="315">run_frames.csv</text>
+  </g>
+  <text x="614" y="315" fill="#4a5568" font-size="13">(it is a file, so there is no folder)</text>
+</svg>

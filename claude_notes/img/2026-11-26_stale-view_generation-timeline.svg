@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 380" width="900" height="380" font-family="Segoe UI, Arial, sans-serif"><defs><marker id="arn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2b6cb0"/></marker><marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2f855a"/></marker><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#c53030"/></marker><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#b7791f"/></marker><marker id="arx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#718096"/></marker></defs><rect x="0" y="0" width="900" height="380" fill="#ffffff"/><text x="10" y="26" font-size="17" font-weight="bold" fill="#1a202c" text-anchor="start">One store per acquisition: the generation stamp across two Acquire clicks</text>
+<text x="10" y="56" font-size="13" font-weight="bold" fill="#2b6cb0" text-anchor="start">Acquire #1</text>
+<rect x="10" y="66" width="285" height="62" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="152.5" y="93.0" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">_mdaModeParams assigned</text>
+<text x="152.5" y="110.0" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">generation = N</text>
+<rect x="307" y="66" width="285" height="62" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="449.5" y="93.0" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">_create_mda_zarr</text>
+<text x="449.5" y="110.0" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">store S1 stamped N</text>
+<rect x="605" y="66" width="285" height="62" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="747.5" y="93.0" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">frames are written into S1</text>
+<text x="747.5" y="110.0" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">layer displays S1</text>
+<path d="M295 97 L297.0 97.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="306,97 297.0,102.0 297.0,92.0" fill="#718096"/>
+<path d="M592 97 L594.0 97.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="603,97 594.0,102.0 594.0,92.0" fill="#718096"/>
+<text x="10" y="168" font-size="13" font-weight="bold" fill="#2f855a" text-anchor="start">Acquire #2 (same dimensions)</text>
+<rect x="10" y="178" width="285" height="62" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="152.5" y="205.1" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">_mdaModeParams assigned</text>
+<text x="152.5" y="222.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">generation = N + 1</text>
+<rect x="307" y="178" width="285" height="62" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="449.5" y="205.1" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">_discard_mismatched_mda_zarr</text>
+<text x="449.5" y="222.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">S1 is stamped N, not N + 1: dropped</text>
+<rect x="605" y="178" width="285" height="62" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="747.5" y="205.1" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">new store S2 stamped N + 1</text>
+<text x="747.5" y="222.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">layer re-pointed (same shape) or replaced</text>
+<path d="M295 209 L297.0 209.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="306,209 297.0,214.0 297.0,204.0" fill="#718096"/>
+<path d="M592 209 L594.0 209.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="603,209 594.0,214.0 594.0,204.0" fill="#718096"/>
+<path d="M450 128 L450.0 168.0" fill="none" stroke="#c53030" stroke-width="2" stroke-dasharray="5 4"/>
+<polygon points="450,177 445.0,168.0 455.0,168.0" fill="#c53030"/>
+<rect x="10" y="270" width="880" height="70" rx="6" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.5"/>
+<text x="450.0" y="301.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">Within one acquisition the stamp equals the current generation, so the store pre-created by _preinit_mda_zarr</text>
+<text x="450.0" y="318.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">is kept: early MMCORE_PLUS writes survive. The old behaviour reused S1 whenever the shape matched.</text></svg>

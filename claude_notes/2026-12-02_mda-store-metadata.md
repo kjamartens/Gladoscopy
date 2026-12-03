@@ -16,6 +16,12 @@
 - **Verified:** full suite 1702 passed. In the real app on PyMMCorePlus (demo) and the Python backend (`MMConfig_demo.cfg`): 195 rows
   for a 195-frame plan, stamps present in the NDTiff frame metadata, 13 devices in the property snapshot. Java and MATLAB not tested.
 
+![Recorder hooks per backend](img/2026-12-02_metadata-recorder-flow.svg)
+*Per backend, where `stamp` / `record` hook in, what ends up in the NDTiff frame metadata, which side-car files `finish()` writes, and the finish-time read-back used for Java and the Python `saved` path.*
+
+![MDA panel with the Store metadata checkbox](img/2026-12-02_mda-loop-order_default.png)
+*The Storage bar at the top of the MDA panel (Folder, File name, "Store metadata" ticked, Acquire). The option is on by default.*
+
 ## Details
 
 ### Design as planned
@@ -48,6 +54,12 @@ folder: `run_1/run_1_metadata.json`, `run_1/run_1_frames.csv`. `sidecar_paths` n
 reader ignores the two extra files (checked by reopening). Docstrings, API route text, client docstrings and the panel tooltip
 changed from "next to it" to "in its folder".
 
+![Explorer showing metadata json and csv files next to the dataset folder test_1](img/2026-12-02_metadata-files-beside-folder.png)
+*The user's screenshot that prompted this fix (the "before"): `test_1` is a folder, and `test_1_frames.csv` and `test_1_metadata.json` sit beside it, as does a second pair of files with a longer `cell_..._1_` prefix.*
+
+![Before and after placement of the side-car files](img/2026-12-02_metadata-files-placement.svg)
+*Beside the folder before, inside it now; a single-file `.ome.tiff` still gets its two files next to it.*
+
 ### Follow-up 3: the elapsed-time bug
 The user's data showed `elapsed_time` restarting at every z step (28...118, then 31...122). Cause: the column held Micro-Manager's own
 `ElapsedTime-ms` tag, which (like `ImageNumber`) restarts at every sequence acquisition, i.e. every hardware burst (each z step of a
@@ -59,6 +71,9 @@ z/t plan on PyMMCorePlus). Fix:
 - `image_number` was left alone (MM's own counter; `frame` is the continuous one); the docs now say it restarts per burst.
 - Files already recorded keep the old columns.
 Test: `test_acquisition_metadata.py::test_elapsed_time_runs_across_bursts`.
+
+![Elapsed time restarting at every burst versus continuous from TimeReceivedByCore](img/2026-12-02_elapsed-time-bug.svg)
+*Schematic of the bug: Micro-Manager's `ElapsedTime-ms` (red) restarts at every burst (28...118, then 31...122), while elapsed time from `TimeReceivedByCore` (green) keeps running (frame 10: 200.8 ms instead of 31). Only the end values and frame 10 come from the user's file; the points between are interpolated.*
 
 ### Tests
 - New `test_acquisition_metadata.py` (stamp/record/finish, folder-vs-file side-car paths, `read_sidecars`, elapsed time, commit) and the

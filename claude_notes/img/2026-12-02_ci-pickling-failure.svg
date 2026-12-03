@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" width="900" height="330" font-family="Segoe UI, Arial, sans-serif" font-size="14">
+<rect x="0" y="0" width="900" height="330" fill="#ffffff"/>
+<text x="20" y="28" font-size="17" text-anchor="start" font-weight="bold" fill="#1a202c">CI failure 1: PicklingError in the z-lock fit worker</text>
+<rect x="20" y="60" width="190" height="100" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="115.0" y="87.5" font-size="13" text-anchor="middle" fill="#1a202c">Spawn pickles the</text>
+<text x="115.0" y="105.5" font-size="13" text-anchor="middle" fill="#1a202c">worker target</text>
+<text x="115.0" y="123.5" font-size="13" text-anchor="middle" fill="#1a202c">_worker_main by</text>
+<text x="115.0" y="141.6" font-size="13" text-anchor="middle" fill="#1a202c">module + name</text>
+<rect x="250" y="60" width="190" height="100" rx="6" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.5"/>
+<text x="345.0" y="87.5" font-size="13" text-anchor="middle" fill="#1a202c">test_plugin_discovery</text>
+<text x="345.0" y="105.5" font-size="13" text-anchor="middle" fill="#1a202c">(and Plugins &gt; Reload)</text>
+<text x="345.0" y="123.5" font-size="13" text-anchor="middle" fill="#1a202c">purge node-folder</text>
+<text x="345.0" y="141.6" font-size="13" text-anchor="middle" fill="#1a202c">modules from sys.modules</text>
+<rect x="480" y="60" width="190" height="100" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="575.0" y="96.5" font-size="13" text-anchor="middle" fill="#1a202c">Pickle looks the name</text>
+<text x="575.0" y="114.5" font-size="13" text-anchor="middle" fill="#1a202c">up again and re-imports</text>
+<text x="575.0" y="132.6" font-size="13" text-anchor="middle" fill="#1a202c">a different fit_worker</text>
+<rect x="710" y="60" width="170" height="100" rx="6" fill="#fde8e8" stroke="#c53030" stroke-width="1.5"/>
+<text x="795.0" y="87.5" font-size="13" text-anchor="middle" fill="#1a202c">Identity check fails</text>
+<text x="795.0" y="105.5" font-size="13" text-anchor="middle" fill="#1a202c">PicklingError</text>
+<text x="795.0" y="123.5" font-size="13" text-anchor="middle" fill="#1a202c">(CI and the app after</text>
+<text x="795.0" y="141.6" font-size="13" text-anchor="middle" fill="#1a202c">a plugin reload)</text>
+<path d="M210,110 L248,110" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M248,110 L238.0,115.0 L238.0,105.0 z" fill="#4a5568"/>
+<path d="M440,110 L478,110" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M478,110 L468.0,115.0 L468.0,105.0 z" fill="#4a5568"/>
+<path d="M670,110 L708,110" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M708,110 L698.0,115.0 L698.0,105.0 z" fill="#4a5568"/>
+<rect x="20" y="200" width="860" height="50" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="450.0" y="229.6" font-size="13" text-anchor="middle" fill="#1a202c">Fix (smlm_psf/fit_worker.py): resolve the target through importlib.import_module(__name__) at start()</text>
+<path d="M795,162 L795,198" fill="none" stroke="#2f855a" stroke-width="1.6"/>
+<path d="M795,198 L790.0,188.0 L800.0,188.0 z" fill="#2f855a"/>
+<text x="20" y="284" font-size="13" text-anchor="start" fill="#4a5568">Reproduced locally by running test_plugin_discovery before the z-lock test.</text>
+<text x="20" y="306" font-size="13" text-anchor="start" fill="#4a5568">Failure 2 (test_launcher second-launch test, runner only): server wait for "activate" 0.5 s to 5 s; cause assumed, not proven.</text>
+</svg>

@@ -20,6 +20,9 @@
   `2026-12-01_external-api-clients-and-verification.md`. The user-facing reference is `docs/developer/external-api.md`
   and the rules are in the CLAUDE.md "External API" section, so this note only records rationale.
 
+![Diagram: Python, MATLAB and browser clients reach a uvicorn server thread, which calls the owner thread, the GUI thread and the event bus](img/2026-12-01_api-architecture.svg)
+*Which code runs on which thread. Clients talk HTTP/WebSocket to the server thread; hardware goes through `ctx.mil()` / `ctx.on_owner` to the MicroscopeService owner thread, GUI work through `ctx.gui_call` to the Qt thread, and Glados hooks publish into the EventBus that the server reads back out.*
+
 ## Details
 
 ### Design rule (why it is built this way)
@@ -35,6 +38,9 @@ limit), `latest.py` (latest-frame slot, reference not copy), `context.py`, `seri
 (`ApiServer`: uvicorn in a daemon thread on a socket it binds itself), `runtime.py` (start/stop, discovery file),
 `hooks.py`, `ops/{hardware,acquisition,recipes,rt,napari_ops,signals,system}.py`, `routes/*`, `headless.py`,
 `client.py`, `static/`.
+
+![Screenshot of the Glados API Console, Live & Snap tab: status chips, a live view of the demo camera and a Snap panel](img/2026-12-01_api-console_live-and-snap.jpeg)
+*The web test console that the user asked for (`api/static/`), Live & Snap tab. It shows the header ("connected", pid, token field), status chips (backend MMCORE_PLUS, live off, MDA idle, exposure 15 ms, ROI 0,0,512,512, recipe none, RT none, frames 204), a 512x512 uint16 stripe image in the Live view and the still-empty Snap panel. The console is served by the same API server and the chips are fed by its status endpoint.*
 
 ### Decisions worth remembering
 - **Events by seq, long-poll fallback:** MATLAB has no WebSocket client, so `GET /events?since=&timeout=` exists next
@@ -55,6 +61,9 @@ limit), `latest.py` (latest-frame slot, reference not copy), `context.py`, `seri
   recorded in the transcript beyond that edit).
 
 ### Security decisions
+![Flow chart of the guard: host check, public paths, token required test, token match, and the separate exec rule](img/2026-12-01_api-security-guard.svg)
+*What `GuardMiddleware` (`api/server.py`) does with each request: the Host check first (403, WebSocket close 1008), public paths next, then the token test that cross-origin requests always trigger (401 on mismatch). `POST /exec` has its own off-by-default rule.*
+
 - Loopback by default. Any non-loopback bind requires the token for every request.
 - The plan said "token for a LAN bind". Beyond that the assistant added, in `GuardMiddleware`: a `Host` header check
   (DNS rebinding) and a rule that **any cross-origin browser request needs the token even on localhost**, so a
