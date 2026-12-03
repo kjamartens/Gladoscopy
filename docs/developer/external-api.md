@@ -123,11 +123,12 @@ MDAs are described in [useq-schema](https://pymmcore-plus.github.io/useq-schema/
 |---|---|
 | `repeats` | Counted repeat loops by key: `{"r1": {"count": 10}, "r2": {"count": 3, "interval_s": 5}}`. Keys are `r1`, `r2`, ... |
 | `loop_order` | Every loop, outermost first: the sequence's axis letters (`t p c z`) mixed with the repeat keys, e.g. `["r2", "p", "r1", "z", "t"]`. It overrides the sequence's `axis_order`. A repeat left out goes outermost. |
+| `alternate` | Loops that snake, as a list of loop names: `["z"]`. See [Alternating (snake) loops](#alternating-snake-loops). Capability `mda.alternate`. |
 | `store_metadata` | Default `true`. For a saved run, writes `<name>_metadata.json` and `<name>_frames.csv` into the dataset folder. |
 | `arm_once` | Default `false`. For an externally triggered camera: arm it once for the whole plan. See [Arm the camera once](#arm-the-camera-once). |
 | `trigger_timeout_s` | With `arm_once`: seconds without a frame after which the run ends with what it has. Default: the hidden `arm_once_trigger_timeout_s` setting (60). |
 
-A repeat runs the loops inside it `count` times and becomes an axis of the data under its key. The response adds `loop_order`, `repeats` and, with repeats, `sizes` (`{"r1": 10, "z": 5, "time": 13}`); `events` counts every frame.
+A repeat runs the loops inside it `count` times and becomes an axis of the data under its key. The response adds `loop_order`, `repeats`, `alternate` and, with repeats or alternating loops, `sizes` (`{"r1": 10, "z": 5, "time": 13}`); `events` counts every frame.
 
 ```python
 g.run_mda({"time_plan": {"interval": 0, "loops": 13}, "z_plan": {"range": 4, "step": 1}},
@@ -146,7 +147,40 @@ meta = g.lastAcquisitionMetadata(true);
 frames = readtable(meta.frames_path);
 ```
 
-A plan that cannot run is refused with `400` and the reason: more than one loop with an interval, an interval on a loop that is not the outermost one on a pycromanager backend, or repeats saved as OME-TIFF/OME-Zarr on PyMMCorePlus. The rules are in the user guide under *Multi-D acquisition → Loop order and repeats*.
+A plan that cannot run is refused with `400` and the reason: more than one loop with an interval, an interval on a loop that is not the outermost one on a pycromanager backend, repeats or alternating loops saved as OME-TIFF/OME-Zarr on PyMMCorePlus, or an `alternate` entry that is not a loop of the plan. The rules are in the user guide under *Multi-D acquisition → Loop order and repeats*.
+
+#### Alternating (snake) loops
+
+`alternate` lists loops whose direction flips on every other pass of the loops around them. With `loop_order: ["r1", "z", "t"]` and `alternate: ["z"]`, repeat 0 runs the z-planes bottom to top, repeat 1 top to bottom, repeat 2 bottom to top again, and so on. At a turnaround the stage stays on the same plane, so there is no move.
+
+* **Parity counts every enclosing loop.** With `r2 > r1 > z`, pass *k* of z is the *k*-th combination of (r2, r1), so the direction flips on every consecutive pass, also across an r2 boundary with an odd r1 count.
+* **Loops inside it are unaffected**: in `r1 > z > t` every plane still records `t` = 0, 1, 2, ...
+* **Indices are not renumbered.** An event keeps the index of its position, so the NDTiff axis `z`, the `z` column of `<name>_frames.csv` and `z_um` still name the physical plane: in a reversed pass `z` runs 40, 39, ..., 0. The event count, `events` and `n_images_expected` do not change.
+* **Any loop can alternate** (`"z"`, `"c"`, `"p"`, `"t"`, `"r1"`, ...); on the outermost loop it has no effect. A timed loop that alternates still runs forwards in time: its indices are reversed, its start times are not.
+* **With `arm_once`** each trigger block stays one pass of the loops inside the alternating one (`F` frames for `z > t`), so the count stays `R × Nz × F`. At a turnaround two consecutive blocks have the same Z; the transition between them sends nothing to the hardware and the camera stays armed.
+* A string names a single loop (`"z"` is read as `["z"]`). A name that is not a loop of the plan is a `400`. Without `alternate` nothing changes.
+* The plan is stored with the run: `plan.alternate` in `<name>_metadata.json`, and in recipes and the GUI state (the **Snake** column of the MDA panel's loop-order table).
+
+Before relying on it, check that the running Glados has it: `"mda.alternate"` in `GET /capabilities`' `acquisition` list.
+
+```python
+caps = g.capabilities()
+assert "mda.alternate" in caps["acquisition"], "Glados too old for snake loops"
+g.run_mda({"time_plan": {"interval": 0, "loops": F},
+           "z_plan": {"absolute": z_positions_bottom_to_top}},
+          repeats={"r1": R}, loop_order=["r1", "z", "t"], alternate=["z"],
+          arm_once=True, trigger_timeout_s=60, save_folder="C:/data", save_name="snake")
+```
+
+```matlab
+caps = g.capabilities();
+assert(any(strcmp(caps.acquisition, 'mda.alternate')), 'Glados too old for snake loops');
+g.runMda(seq, 'C:/data', 'snake', 'MDA', 'repeats', struct('r1', R), ...
+         'loop_order', {'r1', 'z', 't'}, 'alternate', 'z', ...
+         'arm_once', true, 'trigger_timeout_s', 60);
+```
+
+The MATLAB client sends `'alternate'` (char, string or cellstr) and `'loop_order'` as JSON lists, also for a single name.
 
 `GET /mda/last/metadata` returns `{summary, metadata_path, frames_path}` for the last saved run, and with `?frames=true` also `columns` and `rows` (one row per frame). It answers `404` when the last run stored none. `GET /mda/last` reports the two paths too, and `GET /mda/last/frame` takes any axis name as a query parameter (`?r1=2&z=0&time=5`).
 
@@ -181,7 +215,7 @@ Every event is `{seq, t, topic, type, data}`. You filter by topic, by `topic.typ
 | Event | When |
 |---|---|
 | `acq.mode_changed` `{mode, on}` | Live or MDA mode flips, from any source. |
-| `mda.started` `{id, layer_name, save_folder, save_name, loop_order, store_metadata, arm_once}` / `mda.finished` `{success, cancelled, path, metadata_path}` | Every MDA: from the GUI, from recipes or from the API. `id` is the `acquisition_id` of `POST /mda`. |
+| `mda.started` `{id, layer_name, save_folder, save_name, loop_order, alternate, store_metadata, arm_once}` / `mda.finished` `{success, cancelled, path, metadata_path}` | Every MDA: from the GUI, from recipes or from the API. `id` is the `acquisition_id` of `POST /mda`. |
 | `mda.armed` `{id, layer_name, save_path_expected, n_images_expected}` | Once per MDA, when the camera is ready for hardware triggers. See [Hardware-triggered MDAs](#hardware-triggered-mdas). |
 | `frame.live` / `frame.mda` `{counter, shape, dtype, axes}` | Each frame, rate-limited (`frame_event_max_hz`). Metadata only; fetch pixels separately. |
 | `snap.done` | A snap taken through the API. |

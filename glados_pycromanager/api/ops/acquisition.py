@@ -93,14 +93,16 @@ def parse_sequence(sequence):
         raise BadRequest(f"invalid MDA sequence: {exc}")
 
 
-def parse_plan(sequence, loop_order=None, repeats=None):
-    """The plan to acquire: the sequence itself, or an `MDAPlan` when `repeats` are given
-    (`Core/mda_plan.py`). `loop_order` lists the loops outermost first, mixing the
-    sequence's axis letters with repeat keys: ``["r2", "p", "r1", "z", "t"]``."""
+def parse_plan(sequence, loop_order=None, repeats=None, alternate=None):
+    """The plan to acquire: the sequence itself, or an `MDAPlan` when `repeats` or
+    `alternate` are given (`Core/mda_plan.py`). `loop_order` lists the loops outermost
+    first, mixing the sequence's axis letters with repeat keys:
+    ``["r2", "p", "r1", "z", "t"]``. `alternate` lists the loops that snake (reverse
+    direction on every other pass of the loops around them): ``["z"]``."""
     from glados_pycromanager.Core.mda_plan import build_plan
     seq = parse_sequence(sequence)
     try:
-        return build_plan(seq, loop_order, repeats)
+        return build_plan(seq, loop_order, repeats, alternate)
     except (ValueError, TypeError) as exc:
         raise BadRequest(f"invalid MDA plan: {exc}")
 
@@ -127,18 +129,19 @@ def start_mda(ctx, sequence, *, save_folder: str = "", save_name: str = "",
               layer_name: str | None = "MDA", exposure_ms=None, focus_device=None,
               stop_live: bool = True, loop_order=None, repeats=None,
               store_metadata: bool = True, arm_once: bool = False,
-              trigger_timeout_s=None) -> dict:
+              trigger_timeout_s=None, alternate=None) -> dict:
     """Start an MDA from a useq-schema sequence. Returns at once; completion is
     the ``mda.finished`` event (``GET /mda`` reports progress meanwhile).
 
-    `repeats` / `loop_order` add counted repeat loops (see `parse_plan`);
+    `repeats` / `loop_order` add counted repeat loops and `alternate` snaking loops
+    (see `parse_plan`);
     `store_metadata` writes the per-frame metadata side-car files of a saved run.
     `arm_once` acquires the plan as one camera sequence for an externally triggered
     camera (`Core/arm_once.py`); `trigger_timeout_s` is how long it waits per trigger.
     """
     ctx.require_gui("an MDA")
     sd = ctx.shared_data
-    seq = parse_plan(sequence, loop_order, repeats)
+    seq = parse_plan(sequence, loop_order, repeats, alternate)
     problems = _plan_problems(sd, seq, bool(save_folder), arm_once=bool(arm_once))
     if problems:
         raise BadRequest("this MDA plan cannot be acquired: " + " ".join(problems))
@@ -174,7 +177,8 @@ def start_mda(ctx, sequence, *, save_folder: str = "", save_name: str = "",
     plan = plan_to_dict(seq)
     out = {"acquisition_id": acquisition_id, "events": sd._api_mda_info["events"],
            "sequence": plan["sequence"], "loop_order": plan["loop_order"],
-           "repeats": plan["repeats"], "arm_once": bool(arm_once)}
+           "repeats": plan["repeats"], "alternate": plan.get("alternate", []),
+           "arm_once": bool(arm_once)}
     if is_plan(seq):
         out["sizes"] = seq.sizes()
     return out

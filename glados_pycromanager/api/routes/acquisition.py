@@ -49,6 +49,13 @@ class MdaBody(BaseModel):
         None, description="All loops, outermost first: the sequence's axis letters and the "
                           "repeat keys, e.g. [\"r2\", \"p\", \"r1\", \"z\", \"t\"]. Overrides the "
                           "sequence's axis_order. Repeats left out go outermost.")
+    alternate: list[str] | str | None = Field(
+        None, description="Loops that snake: their values run in reverse on every other "
+                          "pass of the loops around them, e.g. [\"z\"] with loop_order "
+                          "[\"r1\", \"z\", \"t\"] goes bottom-top, top-bottom, ... with no "
+                          "move at a turnaround. Indices still name the position (z stays "
+                          "the plane), and the event count is unchanged. Each entry must be "
+                          "a loop of the plan (else 400). A single name may be given as a string.")
     store_metadata: bool = Field(
         True, description="For a saved run: per-frame metadata into the dataset where "
                           "possible, plus <name>_metadata.json and <name>_frames.csv in its folder.")
@@ -86,7 +93,8 @@ def router(ctx, settings):
                              loop_order=body.loop_order,
                              repeats={k: v.model_dump() for k, v in (body.repeats or {}).items()},
                              store_metadata=body.store_metadata,
-                             arm_once=body.arm_once, trigger_timeout_s=body.trigger_timeout_s)
+                             arm_once=body.arm_once, trigger_timeout_s=body.trigger_timeout_s,
+                             alternate=body.alternate)
 
     @r.get("/mda")
     def mda_state():

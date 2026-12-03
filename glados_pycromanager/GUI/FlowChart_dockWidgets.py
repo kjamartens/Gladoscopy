@@ -841,6 +841,7 @@ class nodz_openMDADialog(QDialog):
                     repeats = getattr(currentNode.mdaData, 'repeats', None),
                     store_metadata = getattr(currentNode.mdaData, 'store_metadata', True),
                     arm_once = getattr(currentNode.mdaData, 'arm_once', False),
+                    alternate = getattr(currentNode.mdaData, 'alternate', None),
                     num_time_points=currentNode.mdaData.num_time_points,
                     time_interval_s=currentNode.mdaData.time_interval_s,
                     z_start=currentNode.mdaData.z_start,

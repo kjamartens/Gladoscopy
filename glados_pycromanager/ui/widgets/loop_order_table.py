@@ -3,7 +3,8 @@
 One row per loop, outermost at the top. A row is either an acquisition dimension
 (``t``, ``p``, ``c``, ``z``; its count comes from that dimension's own section and
 is read-only here) or a repeat (``r1``, ``r2``, ...; count and interval are edited
-here). See `Core/mda_plan.py` for what the order means.
+here). The Snake checkbox makes a loop alternate direction on every other pass of the
+loops above it. See `Core/mda_plan.py` for what the order means.
 """
 from __future__ import annotations
 
@@ -16,8 +17,11 @@ from glados_pycromanager.Core.mda_plan import (
     next_repeat_key,
 )
 
-COLUMN_LOOP, COLUMN_COUNT, COLUMN_INTERVAL = 0, 1, 2
-HEADERS = ["Loop (outer to inner)", "Count", "Interval (s)"]
+COLUMN_LOOP, COLUMN_COUNT, COLUMN_INTERVAL, COLUMN_SNAKE = 0, 1, 2, 3
+HEADERS = ["Loop (outer to inner)", "Count", "Interval (s)", "Snake"]
+SNAKE_TOOLTIP = ("Snake: run this loop in reverse on every other pass of the loops above "
+                 "it (Z: bottom-top, top-bottom, ...), with no move at a turnaround.")
+SNAKE_OUTERMOST_TOOLTIP = "The outermost loop runs once, so it has nothing to alternate."
 DEFAULT_REPEAT_COUNT = 2
 
 
@@ -37,6 +41,7 @@ class LoopOrderTable(QTableWidget):
         self._order: list[str] = []
         self._repeats: dict[str, dict] = {}
         self._counts: dict[str, int] = {}
+        self._alternate: set[str] = set()
         self._filling = False
         self.itemChanged.connect(self._onItemChanged)
 
@@ -48,8 +53,14 @@ class LoopOrderTable(QTableWidget):
     def repeats(self) -> dict:
         return {k: dict(self._repeats[k]) for k in self._order if is_repeat_key(k)}
 
-    def set_state(self, loop_order, repeats) -> None:
-        """Show `loop_order` (outermost first) with `repeats` ({key: {count, interval_s}})."""
+    def alternate(self) -> list:
+        """The loops with Snake ticked, outermost first."""
+        return [t for t in self._order if t in self._alternate]
+
+    def set_state(self, loop_order, repeats, alternate=None) -> None:
+        """Show `loop_order` (outermost first) with `repeats` ({key: {count, interval_s}})
+        and the `alternate` (snaking) loops."""
+        self._alternate = {str(t) for t in (alternate or [])}
         self._repeats = {str(k): {"count": int(v.get("count", 1)),
                                   "interval_s": float(v.get("interval_s", 0.0))}
                          for k, v in dict(repeats or {}).items()}
@@ -119,7 +130,9 @@ class LoopOrderTable(QTableWidget):
         row = self.selectedRow()
         if row < 0 or not is_repeat_key(self._order[row]):
             return
-        self._repeats.pop(self._order.pop(row), None)
+        key = self._order.pop(row)
+        self._repeats.pop(key, None)
+        self._alternate.discard(key)
         self._rebuild(select=min(row, len(self._order) - 1))
         self.changed.emit()
 
@@ -148,9 +161,16 @@ class LoopOrderTable(QTableWidget):
                     for item in (count, interval):
                         item.setFlags(item.flags() & ~(Qt.ItemIsEditable | Qt.ItemIsEnabled))
                     interval.setToolTip("Set in this dimension's own section.")
+                snake = QTableWidgetItem("")
+                snake.setFlags((snake.flags() | Qt.ItemIsUserCheckable) & ~Qt.ItemIsEditable)
+                snake.setCheckState(Qt.Checked if token in self._alternate else Qt.Unchecked)
+                if row == 0:
+                    snake.setFlags(snake.flags() & ~Qt.ItemIsEnabled)
+                snake.setToolTip(SNAKE_OUTERMOST_TOOLTIP if row == 0 else SNAKE_TOOLTIP)
                 self.setItem(row, COLUMN_LOOP, name)
                 self.setItem(row, COLUMN_COUNT, count)
                 self.setItem(row, COLUMN_INTERVAL, interval)
+                self.setItem(row, COLUMN_SNAKE, snake)
             if select is not None and 0 <= select < len(self._order):
                 self.selectRow(select)
         finally:
@@ -163,6 +183,13 @@ class LoopOrderTable(QTableWidget):
         if not 0 <= row < len(self._order):
             return
         token = self._order[row]
+        if item.column() == COLUMN_SNAKE:
+            if item.checkState() == Qt.Checked:
+                self._alternate.add(token)
+            else:
+                self._alternate.discard(token)
+            self.changed.emit()
+            return
         if not is_repeat_key(token):
             return
         level = self._repeats[token]

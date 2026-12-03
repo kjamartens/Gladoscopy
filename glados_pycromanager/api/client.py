@@ -252,7 +252,8 @@ class GladosClient:
                 focus_device: str | None = None, stop_live: bool = True,
                 repeats: dict | None = None, loop_order: list | None = None,
                 store_metadata: bool = True, arm_once: bool = False,
-                trigger_timeout_s: float | None = None) -> dict:
+                trigger_timeout_s: float | None = None,
+                alternate: list | str | None = None) -> dict:
         """Start an MDA from a useq-schema sequence (dict, or a `useq.MDASequence`).
 
         `repeats` adds counted repeat loops: ``{"r1": 10}`` or
@@ -260,6 +261,8 @@ class GladosClient:
         outermost first, mixing the sequence's axis letters with the repeat keys:
         ``["r2", "p", "r1", "z", "t"]`` runs the z/t block r1 times per position and the
         position tour r2 times. Each repeat key becomes an axis of the data.
+        `alternate` lists loops that snake (``["z"]``: z runs bottom-top, top-bottom, ...
+        on consecutive passes of the loops around it); indices still name the position.
         `store_metadata` (saved runs) writes ``<name>_metadata.json`` and
         ``<name>_frames.csv`` into the dataset folder; read them with
         `last_acquisition_metadata`.
@@ -282,6 +285,8 @@ class GladosClient:
                                for key, value in repeats.items()}
         if loop_order:
             body["loop_order"] = list(loop_order)
+        if alternate:
+            body["alternate"] = [alternate] if isinstance(alternate, str) else list(alternate)
         if save_folder:
             body["save"] = {"folder": save_folder, "name": save_name}
         return self.post("/mda", body)
