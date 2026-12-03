@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" width="900" height="470" font-family="Segoe UI, Arial, sans-serif"><defs><marker id="arn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2b6cb0"/></marker><marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2f855a"/></marker><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#c53030"/></marker><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#b7791f"/></marker><marker id="arx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#718096"/></marker></defs><rect x="0" y="0" width="900" height="470" fill="#ffffff"/><text x="10" y="26" font-size="17" font-weight="bold" fill="#1a202c" text-anchor="start">Bug 1: which MSVCP140.dll wins decides whether CMMCore() crashes</text>
+<text x="10" y="56" font-size="13" font-weight="bold" fill="#c53030" text-anchor="start">BEFORE: uv Python (python-build-standalone 3.13.14)</text>
+<rect x="10" y="66" width="160" height="76" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="90.0" y="100.0" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">import PyQt5</text>
+<text x="90.0" y="117.0" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">Qt is loaded first</text>
+<rect x="190" y="66" width="160" height="76" rx="6" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.5"/>
+<text x="270.0" y="91.5" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">Qt's bundled old</text>
+<text x="270.0" y="108.5" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">MSVCP140.dll is</text>
+<text x="270.0" y="125.5" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">now loaded</text>
+<rect x="370" y="66" width="160" height="76" rx="6" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.5"/>
+<text x="450.0" y="91.5" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">import pymmcore</text>
+<text x="450.0" y="108.5" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">adapters bind to the</text>
+<text x="450.0" y="125.5" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">loaded (old) copy</text>
+<rect x="550" y="66" width="160" height="76" rx="6" fill="#fde8e8" stroke="#c53030" stroke-width="1.5"/>
+<text x="630.0" y="100.0" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">pymmcore.CMMCore()</text>
+<text x="630.0" y="117.0" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">access violation</text>
+<path d="M170 104 L180.0 104.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="189,104 180.0,109.0 180.0,99.0" fill="#718096"/>
+<path d="M350 104 L360.0 104.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="369,104 360.0,109.0 360.0,99.0" fill="#718096"/>
+<path d="M530 104 L540.0 104.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="549,104 540.0,109.0 540.0,99.0" fill="#718096"/>
+<rect x="730" y="66" width="160" height="76" rx="6" fill="#f1f3f5" stroke="#718096" stroke-width="1.5"/>
+<text x="810.0" y="91.5" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">also the pymmcore</text>
+<text x="810.0" y="108.5" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">12.5.1 GUI crash</text>
+<text x="810.0" y="125.5" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">in loadSystemConfig.</text>
+<path d="M710 104 L720.0 104.0" fill="none" stroke="#718096" stroke-width="2" stroke-dasharray="5 4"/>
+<polygon points="729,104 720.0,109.0 720.0,99.0" fill="#718096"/>
+<text x="10" y="186" font-size="13" font-weight="bold" fill="#b7791f" text-anchor="start">WHY IT WAS MASKED: the user's .venv (miniconda Python 3.13.5)</text>
+<rect x="10" y="196" width="160" height="76" rx="6" fill="#f1f3f5" stroke="#718096" stroke-width="1.5"/>
+<text x="90.0" y="221.6" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">conda Python ships</text>
+<text x="90.0" y="238.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">its own newer</text>
+<text x="90.0" y="255.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">MSVCP140.dll</text>
+<rect x="190" y="196" width="160" height="76" rx="6" fill="#f1f3f5" stroke="#718096" stroke-width="1.5"/>
+<text x="270.0" y="221.6" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">that copy is loaded</text>
+<text x="270.0" y="238.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">before Qt</text>
+<text x="270.0" y="255.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">and wins over Qt's</text>
+<rect x="370" y="196" width="160" height="76" rx="6" fill="#f1f3f5" stroke="#718096" stroke-width="1.5"/>
+<text x="450.0" y="230.1" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">no crash: the bug</text>
+<text x="450.0" y="247.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">stayed hidden</text>
+<path d="M170 234 L180.0 234.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="189,234 180.0,239.0 180.0,229.0" fill="#718096"/>
+<path d="M350 234 L360.0 234.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="369,234 360.0,239.0 360.0,229.0" fill="#718096"/>
+<rect x="550" y="196" width="340" height="76" rx="6" fill="#f1f3f5" stroke="#718096" stroke-width="1.5"/>
+<text x="720.0" y="230.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">The package-version bisect: not version drift.</text>
+<text x="720.0" y="247.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">The interpreter was the difference.</text>
+<text x="10" y="316" font-size="13" font-weight="bold" fill="#2f855a" text-anchor="start">AFTER: glados_pycromanager/win_runtime.py</text>
+<rect x="10" y="326" width="160" height="76" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="90.0" y="351.6" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">import</text>
+<text x="90.0" y="368.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">glados_pycromanager</text>
+<text x="90.0" y="385.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">runs __init__</text>
+<rect x="190" y="326" width="160" height="76" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="270.0" y="351.6" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">win_runtime.</text>
+<text x="270.0" y="368.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">preload_system_</text>
+<text x="270.0" y="385.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">msvcp140()</text>
+<rect x="370" y="326" width="160" height="76" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="450.0" y="351.6" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">System32\</text>
+<text x="450.0" y="368.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">msvcp140.dll is</text>
+<text x="450.0" y="385.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">loaded first</text>
+<rect x="550" y="326" width="160" height="76" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="630.0" y="360.1" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">Qt and pymmcore</text>
+<text x="630.0" y="377.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">reuse that copy</text>
+<rect x="730" y="326" width="160" height="76" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="810.0" y="360.1" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">pymmcore.CMMCore()</text>
+<text x="810.0" y="377.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">works</text>
+<path d="M170 364 L180.0 364.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="189,364 180.0,369.0 180.0,359.0" fill="#718096"/>
+<path d="M350 364 L360.0 364.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="369,364 360.0,369.0 360.0,359.0" fill="#718096"/>
+<path d="M530 364 L540.0 364.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="549,364 540.0,369.0 540.0,359.0" fill="#718096"/>
+<path d="M710 364 L720.0 364.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="729,364 720.0,369.0 720.0,359.0" fill="#718096"/>
+<text x="10" y="428" font-size="13" font-weight="normal" fill="#4a5568" text-anchor="start">Also called from tests/conftest.py (pytest-qt loads PyQt5 before any test). Test: tests/test_win_runtime.py;</text>
+<text x="10" y="447" font-size="13" font-weight="normal" fill="#4a5568" text-anchor="start">only a uv interpreter can actually make that test fail.</text></svg>

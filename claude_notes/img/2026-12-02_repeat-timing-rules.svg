@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 640" width="900" height="640" font-family="Segoe UI, Arial, sans-serif" font-size="14">
+  <rect x="0" y="0" width="900" height="640" fill="#ffffff"/>
+  <text x="20" y="28" font-size="17" font-weight="bold" fill="#1a202c">Timing of a repeat with an interval</text>
+
+  <!-- panel 1 -->
+  <rect x="20" y="42" width="860" height="170" rx="6" fill="#f7fafc" stroke="#cbd5e0" stroke-width="1.5"/>
+  <text x="34" y="66" font-weight="bold" fill="#1a202c">1. PyMMCorePlus: every event of pass k gets min_start_time = k x interval</text>
+  <line x1="50" y1="150" x2="850" y2="150" stroke="#4a5568" stroke-width="2"/>
+  <polygon points="858,150 848,145 848,155" fill="#4a5568"/>
+  <text x="838" y="172" fill="#4a5568" font-size="13">time</text>
+  <g stroke="#2b6cb0" stroke-width="1.5" fill="#ebf4ff">
+    <rect x="60" y="110" width="150" height="36" rx="4"/>
+    <rect x="360" y="110" width="150" height="36" rx="4"/>
+    <rect x="660" y="110" width="150" height="36" rx="4"/>
+  </g>
+  <g fill="#1a202c">
+    <text x="72" y="133">pass 0 (all inner loops)</text>
+    <text x="372" y="133">pass 1</text>
+    <text x="672" y="133">pass 2</text>
+  </g>
+  <g stroke="#4a5568" stroke-width="1.5">
+    <line x1="60" y1="146" x2="60" y2="158"/>
+    <line x1="360" y1="146" x2="360" y2="158"/>
+    <line x1="660" y1="146" x2="660" y2="158"/>
+  </g>
+  <g fill="#1a202c" font-size="13">
+    <text x="48" y="176">0</text>
+    <text x="332" y="176">1 x interval</text>
+    <text x="632" y="176">2 x interval</text>
+  </g>
+  <text x="34" y="86" fill="#1a202c" font-size="13">The first event of each fresh pass through a timed loop that sits inside another loop also gets</text>
+  <text x="34" y="102" fill="#1a202c" font-size="13" font-weight="bold">reset_event_timer=True</text>
+  <text x="34" y="198" fill="#4a5568" font-size="13">(one event clock exists per run, so the engine restarts it at the start of each pass)</text>
+
+  <!-- panel 2 -->
+  <rect x="20" y="226" width="860" height="206" rx="6" fill="#f7fafc" stroke="#cbd5e0" stroke-width="1.5"/>
+  <text x="34" y="250" font-weight="bold" fill="#1a202c">2. A timed repeat with no time loop inside: would the three passes fuse into one burst?</text>
+  <text x="34" y="276" fill="#1a202c">stock EventCombiner</text>
+  <rect x="190" y="258" width="640" height="30" rx="4" fill="#fff5f5" stroke="#c53030" stroke-width="2"/>
+  <text x="204" y="278" fill="#1a202c" font-size="13">pass 0 + pass 1 + pass 2 = ONE hardware burst (the timing is lost)</text>
+  <text x="34" y="326" fill="#1a202c">GUI_napari.iter_</text>
+  <text x="34" y="344" fill="#1a202c">events_split_at_</text>
+  <text x="34" y="362" fill="#1a202c">start_times</text>
+  <g stroke="#2f855a" stroke-width="2" fill="#f0fff4">
+    <rect x="190" y="316" width="196" height="30" rx="4"/>
+    <rect x="404" y="316" width="196" height="30" rx="4"/>
+    <rect x="618" y="316" width="212" height="30" rx="4"/>
+  </g>
+  <g fill="#1a202c" font-size="13">
+    <text x="204" y="336">pass 0 = burst 1</text>
+    <text x="418" y="336">pass 1 = burst 2</text>
+    <text x="632" y="336">pass 2 = burst 3</text>
+  </g>
+  <text x="190" y="380" fill="#1a202c" font-size="13">The stock combiner keeps two events apart only if their t index differs AND their start time</text>
+  <text x="190" y="398" fill="#1a202c" font-size="13">differs. Our event_iterator override flushes the combiner whenever min_start_time changes.</text>
+  <text x="190" y="418" fill="#4a5568" font-size="13">Pinned for a t=1 case: stock gives 1 burst, ours gives burst sizes [1, 1, 1].</text>
+
+  <!-- panel 3 -->
+  <rect x="20" y="446" width="860" height="184" rx="6" fill="#f7fafc" stroke="#cbd5e0" stroke-width="1.5"/>
+  <text x="34" y="470" font-weight="bold" fill="#1a202c">3. What MDAPlan.problems() refuses (panel refuses Acquire, API answers 400)</text>
+  <g stroke-width="1.5">
+    <rect x="34" y="484" width="190" height="34" rx="4" fill="#fffaf0" stroke="#b7791f"/>
+    <rect x="34" y="528" width="190" height="34" rx="4" fill="#fffaf0" stroke="#b7791f"/>
+    <rect x="34" y="572" width="190" height="34" rx="4" fill="#fffaf0" stroke="#b7791f"/>
+  </g>
+  <g fill="#1a202c" font-size="13">
+    <text x="44" y="505">all backends</text>
+    <text x="44" y="549">pycromanager (Python, Java)</text>
+    <text x="44" y="593">PyMMCorePlus + OME save</text>
+  </g>
+  <g fill="#1a202c" font-size="13">
+    <text x="240" y="500">At most one timed level per plan: the Time axis OR one repeat with an interval.</text>
+    <text x="240" y="516" fill="#4a5568">(screenshot in the note: Time 1000 ms plus r2 with 5 s is refused)</text>
+    <text x="240" y="544">min_start_time counts from run start and cannot be reset, so a timed level is accepted</text>
+    <text x="240" y="560" fill="#4a5568">only when no loop with count &gt; 1 encloses it.</text>
+    <text x="240" y="588">pymmcore-plus writes a non-MDASequence event stream as a flat (t, y, x) OME file, so</text>
+    <text x="240" y="604" fill="#4a5568">repeats are refused with ome-zarr / ome-tiff. NDTiff and "none" are fine.</text>
+  </g>
+</svg>

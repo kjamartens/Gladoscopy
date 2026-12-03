@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="580" viewBox="0 0 900 580" font-family="Segoe UI, Arial, sans-serif"><title>mda.armed timeline per backend</title><rect x="0" y="0" width="900" height="580" fill="#ffffff"/><text x="450" y="26" font-size="16" fill="#1a202c" text-anchor="middle" font-weight="bold">Where mda.armed is published, and when an external trigger is safe</text>
+<rect x="10" y="40" width="880" height="220" rx="8" fill="#ebf4ff" fill-opacity="0.55" stroke="#2b6cb0" stroke-width="1" stroke-opacity="0.6"/>
+<text x="22" y="62" font-size="14" fill="#2b6cb0" text-anchor="start" font-weight="bold">PyMMCorePlus (engine wrapper from _build_armed_publishing_mda_engine_class)</text>
+<rect x="25" y="74" width="150" height="74" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="100.0" y="106.55" font-size="13" fill="#1a202c" text-anchor="middle">Acquire /</text>
+<text x="100.0" y="124.55" font-size="13" fill="#1a202c" text-anchor="middle">start_mda</text>
+<rect x="195" y="74" width="185" height="74" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="287.5" y="97.55" font-size="13" fill="#1a202c" text-anchor="middle">_preinit_mda_zarr, then</text>
+<text x="287.5" y="115.55" font-size="13" fill="#1a202c" text-anchor="middle">plan-shaped layer built</text>
+<text x="287.5" y="133.55" font-size="13" fill="#1a202c" text-anchor="middle">inline (wait=True)</text>
+<rect x="398" y="74" width="182" height="74" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="489.0" y="97.55" font-size="13" fill="#1a202c" text-anchor="middle">run_mda(): setup_sequence,</text>
+<text x="489.0" y="115.55" font-size="13" fill="#1a202c" text-anchor="middle">then startSequence-</text>
+<text x="489.0" y="133.55" font-size="13" fill="#1a202c" text-anchor="middle">Acquisition() returns</text>
+<rect x="600" y="74" width="275" height="74" rx="6" fill="#e6f4ec" stroke="#2f855a" stroke-width="1.6"/>
+<text x="737.5" y="106.55" font-size="13" fill="#1a202c" text-anchor="middle" font-weight="bold">post_sequence_started publishes</text>
+<text x="737.5" y="124.55" font-size="13" fill="#1a202c" text-anchor="middle">mda.armed (right after arming)</text>
+<path d="M175.0 111.0 L183.0 111.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M193.0 111.0 L183.0 116.0 L183.0 106.0 z" fill="#4a5568"/>
+<path d="M380.0 111.0 L386.0 111.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M396.0 111.0 L386.0 116.0 L386.0 106.0 z" fill="#4a5568"/>
+<path d="M580.0 111.0 L588.0 111.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M598.0 111.0 L588.0 116.0 L588.0 106.0 z" fill="#4a5568"/>
+<rect x="600" y="158" width="275" height="40" rx="6" fill="#f1f3f5" stroke="#718096" stroke-width="1.6"/>
+<text x="737.5" y="173.55" font-size="13" fill="#1a202c" text-anchor="middle">snap-per-event plans: exec_single_</text>
+<text x="737.5" y="191.55" font-size="13" fill="#1a202c" text-anchor="middle">event, before the first snapImage</text>
+<path d="M737.0 148.0 L737.0 146.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M737.0 156.0 L732.0 146.0 L742.0 146.0 z" fill="#4a5568"/>
+<rect x="25" y="212" width="560" height="30" rx="3" fill="#c53030" fill-opacity="0.18" stroke="#c53030" stroke-width="1.5"/>
+<text x="305" y="232" font-size="13" fill="#c53030" text-anchor="middle" font-weight="bold">camera not armed: a hardware trigger is lost</text>
+<rect x="600" y="212" width="275" height="30" rx="3" fill="#2f855a" fill-opacity="0.22" stroke="#2f855a" stroke-width="1.5"/>
+<text x="737" y="232" font-size="13" fill="#2f855a" text-anchor="middle" font-weight="bold">safe to trigger</text>
+<rect x="10" y="274" width="880" height="250" rx="8" fill="#ebf4ff" fill-opacity="0.55" stroke="#2b6cb0" stroke-width="1" stroke-opacity="0.6"/>
+<text x="22" y="296" font-size="14" fill="#2b6cb0" text-anchor="start" font-weight="bold">PycroManager (Python and Java engines): no post-arm hook, so a watcher polls</text>
+<rect x="25" y="308" width="150" height="74" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="100.0" y="340.55" font-size="13" fill="#1a202c" text-anchor="middle">Acquire /</text>
+<text x="100.0" y="358.55" font-size="13" fill="#1a202c" text-anchor="middle">start_mda</text>
+<rect x="195" y="308" width="200" height="74" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="295.0" y="331.55" font-size="13" fill="#1a202c" text-anchor="middle">_run_pycromanager_mda</text>
+<text x="295.0" y="349.55" font-size="13" fill="#1a202c" text-anchor="middle">starts the daemon thread</text>
+<text x="295.0" y="367.55" font-size="13" fill="#1a202c" text-anchor="middle">watch_pycromanager_armed</text>
+<rect x="415" y="308" width="165" height="74" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="497.5" y="331.55" font-size="13" fill="#1a202c" text-anchor="middle">polls</text>
+<text x="497.5" y="349.55" font-size="13" fill="#1a202c" text-anchor="middle">is_sequence_running()</text>
+<text x="497.5" y="367.55" font-size="13" fill="#1a202c" text-anchor="middle">and the frame counter</text>
+<path d="M175.0 345.0 L183.0 345.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M193.0 345.0 L183.0 350.0 L183.0 340.0 z" fill="#4a5568"/>
+<path d="M395.0 345.0 L403.0 345.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M413.0 345.0 L403.0 350.0 L403.0 340.0 z" fill="#4a5568"/>
+<text x="600" y="316" font-size="13" fill="#1a202c" text-anchor="start" font-weight="bold">first of these wins:</text>
+<rect x="600" y="322" width="275" height="26" rx="4" fill="#e6f4ec" stroke="#2f855a" stroke-width="1.6"/>
+<text x="737.5" y="339.55" font-size="13" fill="#1a202c" text-anchor="middle">sequence running</text>
+<rect x="600" y="352" width="275" height="26" rx="4" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.6"/>
+<text x="737.5" y="369.55" font-size="13" fill="#1a202c" text-anchor="middle">or a frame arrived</text>
+<rect x="600" y="382" width="275" height="26" rx="4" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.6"/>
+<text x="737.5" y="399.55" font-size="13" fill="#1a202c" text-anchor="middle">or 30 s fallback (warning)</text>
+<path d="M580.0 345.0 L588.0 345.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M598.0 345.0 L588.0 350.0 L588.0 340.0 z" fill="#4a5568"/>
+<path d="M737.0 408.0 L737.0 406.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M737.0 416.0 L732.0 406.0 L742.0 406.0 z" fill="#4a5568"/>
+<rect x="600" y="418" width="275" height="30" rx="6" fill="#e6f4ec" stroke="#2f855a" stroke-width="1.6"/>
+<text x="737.5" y="437.55" font-size="13" fill="#1a202c" text-anchor="middle" font-weight="bold">mda.armed published</text>
+<rect x="25" y="462" width="560" height="30" rx="3" fill="#c53030" fill-opacity="0.18" stroke="#c53030" stroke-width="1.5"/>
+<text x="305" y="482" font-size="13" fill="#c53030" text-anchor="middle" font-weight="bold">camera not armed (or arming not yet confirmed): trigger may be lost</text>
+<rect x="600" y="462" width="275" height="30" rx="3" fill="#2f855a" fill-opacity="0.22" stroke="#2f855a" stroke-width="1.5"/>
+<text x="737" y="482" font-size="13" fill="#2f855a" text-anchor="middle" font-weight="bold">safe to trigger</text>
+<text x="450" y="512" font-size="13" fill="#b7791f" text-anchor="middle" font-weight="bold">Weakest spot: a snap-per-event plan waits for its first frame or the 30 s fallback.</text>
+<text x="450" y="560" font-size="13" fill="#1a202c" text-anchor="middle" font-style="italic">Not published for live mode's legacy 999-frame MDA (same engine, gated on mdaMode). The Java backend has not been run.</text></svg>

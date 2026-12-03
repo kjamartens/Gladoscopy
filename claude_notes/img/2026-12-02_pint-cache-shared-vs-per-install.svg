@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560" font-family="Segoe UI, Arial, sans-serif"><title>pint cache: shared folder versus per-install folder</title><rect x="0" y="0" width="900" height="560" fill="#ffffff"/><text x="450" y="26" font-size="16" fill="#1a202c" text-anchor="middle" font-weight="bold">pint's disk cache: one shared folder versus one folder per pint install</text>
+<rect x="10" y="40" width="880" height="270" rx="8" fill="#fdeaea" fill-opacity="0.55" stroke="#c53030" stroke-width="1" stroke-opacity="0.6"/>
+<text x="22" y="62" font-size="14" fill="#c53030" text-anchor="start" font-weight="bold">Before: shared %LOCALAPPDATA%\pint\Cache</text>
+<rect x="25" y="78" width="235" height="76" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="142.5" y="102.55" font-size="13" fill="#1a202c" text-anchor="middle" font-weight="bold">Other checkout (A)</text>
+<text x="142.5" y="120.55" font-size="13" fill="#1a202c" text-anchor="middle">C:\Programs\tudelft-anaconda\</text>
+<text x="142.5" y="138.55" font-size="13" fill="#1a202c" text-anchor="middle">Github\Gladoscopy, same pint</text>
+<rect x="320" y="70" width="260" height="110" rx="6" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.6"/>
+<text x="450.0" y="102.55" font-size="13" fill="#1a202c" text-anchor="middle" font-weight="bold">Shared cache entry</text>
+<text x="450.0" y="120.55" font-size="13" fill="#1a202c" text-anchor="middle">named after the CONTENT of</text>
+<text x="450.0" y="138.55" font-size="13" fill="#1a202c" text-anchor="middle">default_en.txt, but it stores</text>
+<text x="450.0" y="156.55" font-size="13" fill="#1a202c" text-anchor="middle">A's absolute path</text>
+<rect x="640" y="78" width="235" height="76" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="757.5" y="102.55" font-size="13" fill="#1a202c" text-anchor="middle" font-weight="bold">This checkout (B)</text>
+<text x="757.5" y="120.55" font-size="13" fill="#1a202c" text-anchor="middle">same pint version =</text>
+<text x="757.5" y="138.55" font-size="13" fill="#1a202c" text-anchor="middle">same content hash</text>
+<path d="M260.0 116.0 L308.0 116.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M318.0 116.0 L308.0 121.0 L308.0 111.0 z" fill="#4a5568"/>
+<text x="289" y="106" font-size="13" fill="#1a202c" text-anchor="middle">writes</text>
+<path d="M640.0 116.0 L592.0 116.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M582.0 116.0 L592.0 111.0 L592.0 121.0 z" fill="#4a5568"/>
+<text x="611" y="106" font-size="13" fill="#1a202c" text-anchor="middle">hit</text>
+<path d="M450.0 180.0 L450.0 194.0" fill="none" stroke="#c53030" stroke-width="2"/>
+<path d="M450.0 204.0 L445.0 194.0 L455.0 194.0 z" fill="#c53030"/>
+<rect x="25" y="206" width="520" height="90" rx="6" fill="#fdeaea" stroke="#c53030" stroke-width="1.6"/>
+<text x="285.0" y="237.55" font-size="13" fill="#1a202c" text-anchor="middle">@import lines are resolved against the STORED path (A's).</text>
+<text x="285.0" y="255.55" font-size="13" fill="#1a202c" text-anchor="middle">A was later moved/deleted, so the registry build looks for</text>
+<text x="285.0" y="273.55" font-size="13" fill="#1a202c" text-anchor="middle">...\pint\default_en.txt\constants_en.txt and raises FileNotFoundError</text>
+<path d="M545.0 251.0 L588.0 251.0" fill="none" stroke="#c53030" stroke-width="2"/>
+<path d="M598.0 251.0 L588.0 256.0 L588.0 246.0 z" fill="#c53030"/>
+<rect x="600" y="206" width="275" height="90" rx="6" fill="#fdeaea" stroke="#c53030" stroke-width="1.6"/>
+<text x="737.5" y="237.55" font-size="13" fill="#1a202c" text-anchor="middle" font-weight="bold">Startup dies:</text>
+<text x="737.5" y="255.55" font-size="13" fill="#1a202c" text-anchor="middle">"Uncaught exception" while napari</text>
+<text x="737.5" y="273.55" font-size="13" fill="#1a202c" text-anchor="middle">builds the scale bar overlay</text>
+<rect x="10" y="326" width="880" height="190" rx="8" fill="#e6f4ec" fill-opacity="0.55" stroke="#2f855a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="22" y="348" font-size="14" fill="#2f855a" text-anchor="start" font-weight="bold">After: pint_cache_folder() = glados-&lt;sha1 of pint install dir&gt;[:12]</text>
+<rect x="25" y="378" width="215" height="60" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="132.5" y="403.55" font-size="13" fill="#1a202c" text-anchor="middle" font-weight="bold">Other checkout (A)</text>
+<text x="132.5" y="421.55" font-size="13" fill="#1a202c" text-anchor="middle">its own folder</text>
+<rect x="310" y="364" width="280" height="34" rx="4" fill="#f1f3f5" stroke="#718096" stroke-width="1.6"/>
+<text x="450.0" y="385.55" font-size="13" fill="#1a202c" text-anchor="middle">glados-&lt;sha1 of A's pint dir&gt;</text>
+<rect x="310" y="410" width="280" height="34" rx="4" fill="#e6f4ec" stroke="#2f855a" stroke-width="1.6"/>
+<text x="450.0" y="431.55" font-size="13" fill="#1a202c" text-anchor="middle">glados-c725ed8710b3  (this checkout)</text>
+<rect x="660" y="378" width="215" height="60" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="767.5" y="403.55" font-size="13" fill="#1a202c" text-anchor="middle" font-weight="bold">This checkout (B)</text>
+<text x="767.5" y="421.55" font-size="13" fill="#1a202c" text-anchor="middle">only reads its own</text>
+<path d="M240.0 400.0 L298.4 383.7" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M308.0 381.0 L299.7 388.5 L297.0 378.9 z" fill="#4a5568"/>
+<path d="M660.0 408.0 L601.6 424.3" fill="none" stroke="#2f855a" stroke-width="2"/>
+<path d="M592.0 427.0 L600.3 419.5 L603.0 429.1 z" fill="#2f855a"/>
+<text x="450" y="470" font-size="13" fill="#2f855a" text-anchor="middle" font-weight="bold">A cache written by another install can no longer be hit.</text>
+<text x="450" y="492" font-size="13" fill="#1a202c" text-anchor="middle">Old files in the shared folder are left untouched and unused (harmless).</text>
+<text x="450" y="546" font-size="13" fill="#1a202c" text-anchor="middle" font-style="italic">Example folder name is the real one on the dev machine: ...\pint\Cache\glados-c725ed8710b3</text></svg>

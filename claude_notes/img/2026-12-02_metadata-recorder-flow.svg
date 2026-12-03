@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" width="900" height="470" font-family="Segoe UI, Arial, sans-serif" font-size="13">
+  <rect x="0" y="0" width="900" height="470" fill="#ffffff"/>
+  <text x="20" y="28" font-size="17" font-weight="bold" fill="#1a202c">Where the recorder is hooked in, per backend</text>
+
+  <text x="20" y="58" font-weight="bold" fill="#1a202c" font-size="14">Frame source</text>
+  <text x="396" y="58" font-weight="bold" fill="#1a202c" font-size="14">Recorder (one per saved MDA)</text>
+  <text x="680" y="58" font-weight="bold" fill="#1a202c" font-size="14">Output</text>
+
+  <!-- sources -->
+  <g stroke-width="1.5" fill="#ebf4ff" stroke="#2b6cb0">
+    <rect x="20" y="70" width="330" height="86" rx="5"/>
+    <rect x="20" y="168" width="330" height="86" rx="5"/>
+    <rect x="20" y="266" width="330" height="86" rx="5"/>
+    <rect x="20" y="364" width="330" height="86" rx="5" fill="#edf2f7" stroke="#718096"/>
+  </g>
+  <g fill="#1a202c">
+    <text x="32" y="90" font-weight="bold">PyMMCorePlus, NDTiff (default)</text>
+    <text x="32" y="109">grab_image_liveVis_PyMMCore:</text>
+    <text x="32" y="126">stamp + record, before submit_ndtiff_frame;</text>
+    <text x="32" y="143">open_ndtiff_store gets the real summary</text>
+
+    <text x="32" y="188" font-weight="bold">Python backend, image_process_fn</text>
+    <text x="32" y="207">stamp the dict before returning it</text>
+    <text x="32" y="224">(pycromanager stores it as returned)</text>
+    <text x="32" y="241">+ record</text>
+
+    <text x="32" y="286" font-weight="bold">Python "saved" path, and Java</text>
+    <text x="32" y="305">only the engine's own tags exist: the live</text>
+    <text x="32" y="322">hook records axes only; finish() reads each</text>
+    <text x="32" y="339">frame's tags back from the finished NDTiff</text>
+
+    <text x="32" y="384" font-weight="bold">PyMMCorePlus, OME-Zarr / OME-TIFF</text>
+    <text x="32" y="403">ome-writers drops extra tags: side-car</text>
+    <text x="32" y="420">files only, no ns stamps in the frames</text>
+  </g>
+
+  <!-- arrows sources -> recorder -->
+  <g stroke="#2b6cb0" stroke-width="2">
+    <line x1="350" y1="113" x2="388" y2="150"/>
+    <line x1="350" y1="211" x2="388" y2="211"/>
+    <line x1="350" y1="309" x2="388" y2="272"/>
+    <line x1="350" y1="407" x2="388" y2="334"/>
+  </g>
+  <g fill="#2b6cb0">
+    <polygon points="396,157 386,152 392,146"/>
+    <polygon points="398,211 388,206 388,216"/>
+    <polygon points="396,265 386,271 392,277"/>
+    <polygon points="396,327 385,326 390,334"/>
+  </g>
+
+  <!-- recorder -->
+  <rect x="398" y="70" width="250" height="380" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="2"/>
+  <g fill="#1a202c">
+    <text x="410" y="92" font-weight="bold">AcquisitionMetadataRecorder</text>
+    <text x="410" y="120" font-weight="bold">stamp(metadata)</text>
+    <text x="410" y="138">adds Glados_ReceivedTime_ns</text>
+    <text x="410" y="155">(monotonic) and Glados_WallClock_ns</text>
+    <text x="410" y="183" font-weight="bold">record(axes, metadata, stamps)</text>
+    <text x="410" y="201">adds one table row per frame</text>
+    <text x="410" y="229" font-weight="bold">finish()</text>
+    <text x="410" y="247">- computes elapsed_time from</text>
+    <text x="410" y="264">  TimeReceivedByCore</text>
+    <text x="410" y="282">- writes the two side-car files</text>
+    <text x="410" y="299">- sets shared_data.mdaMetadataPaths</text>
+    <text x="410" y="316">- idempotent (the worker's finally</text>
+    <text x="410" y="333">  calls it again)</text>
+    <text x="410" y="361" fill="#4a5568">summary: Glados version + commit, plan,</text>
+    <text x="410" y="378" fill="#4a5568">exposure, pixel size, ROI, device-</text>
+    <text x="410" y="395" fill="#4a5568">property snapshot (one MIL call)</text>
+    <text x="410" y="423" fill="#4a5568">nothing is written for an unsaved run</text>
+  </g>
+
+  <!-- outputs -->
+  <rect x="690" y="70" width="190" height="104" rx="5" fill="#f0fff4" stroke="#2f855a" stroke-width="2"/>
+  <g fill="#1a202c">
+    <text x="702" y="92" font-weight="bold">NDTiff frame metadata</text>
+    <text x="702" y="111">now with the ns stamps</text>
+    <text x="702" y="128" fill="#4a5568">(PyMMCorePlus NDTiff and</text>
+    <text x="702" y="145" fill="#4a5568">Python image_process_fn)</text>
+  </g>
+  <rect x="690" y="226" width="190" height="52" rx="5" fill="#f0fff4" stroke="#2f855a" stroke-width="2"/>
+  <text x="702" y="248" font-weight="bold" fill="#1a202c">&lt;acq&gt;_metadata.json</text>
+  <text x="702" y="266" fill="#4a5568">summary + device state</text>
+  <rect x="690" y="298" width="190" height="52" rx="5" fill="#f0fff4" stroke="#2f855a" stroke-width="2"/>
+  <text x="702" y="320" font-weight="bold" fill="#1a202c">&lt;acq&gt;_frames.csv</text>
+  <text x="702" y="338" fill="#4a5568">one row per frame</text>
+
+  <!-- recorder -> outputs -->
+  <g stroke="#2f855a" stroke-width="2">
+    <line x1="648" y1="100" x2="680" y2="100"/>
+    <line x1="648" y1="252" x2="680" y2="252"/>
+    <line x1="648" y1="324" x2="680" y2="324"/>
+  </g>
+  <g fill="#2f855a">
+    <polygon points="688,100 678,95 678,105"/>
+    <polygon points="688,252 678,247 678,257"/>
+    <polygon points="688,324 678,319 678,329"/>
+  </g>
+  <text x="652" y="88" fill="#2f855a" font-size="12">stamp</text>
+  <text x="652" y="240" fill="#2f855a" font-size="12">finish</text>
+  <!-- read back -->
+  <line x1="690" y1="150" x2="656" y2="150" stroke="#b7791f" stroke-width="2" stroke-dasharray="6,4"/>
+  <polygon points="648,150 658,145 658,155" fill="#b7791f"/>
+  <text x="660" y="190" fill="#b7791f" font-size="12">finish(dataset=):</text>
+  <text x="660" y="204" fill="#b7791f" font-size="12">fill_from_dataset</text>
+  <text x="690" y="378" fill="#1a202c" font-size="13">Where the two files land:</text>
+  <text x="690" y="396" fill="#4a5568" font-size="13">inside a dataset folder, next to</text>
+  <text x="690" y="413" fill="#4a5568" font-size="13">a single-file .ome.tiff</text>
+</svg>

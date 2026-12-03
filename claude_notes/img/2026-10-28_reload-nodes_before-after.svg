@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" width="900" height="520" font-family="Segoe UI, Arial, sans-serif"><defs><marker id="arn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2b6cb0"/></marker><marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2f855a"/></marker><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#c53030"/></marker><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#b7791f"/></marker><marker id="arx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#718096"/></marker></defs><rect x="0" y="0" width="900" height="520" fill="#ffffff"/><text x="10" y="26" font-size="17" font-weight="bold" fill="#1a202c" text-anchor="start">Plugins &gt; Reload Glados Custom Nodes: before and after the fix</text>
+<rect x="10" y="44" width="430" height="30" rx="6" fill="#fde8e8" stroke="#c53030" stroke-width="1.5"/>
+<text x="225.0" y="63.5" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">BEFORE: stale kwargs</text>
+<rect x="460" y="44" width="430" height="30" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="675.0" y="63.5" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">AFTER: kwargs refreshed</text>
+<rect x="10" y="92" width="430" height="72" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="225.0" y="124.0" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">Menu: Reload Glados Custom Nodes</text>
+<text x="225.0" y="141.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">reload_all_node_modules()</text>
+<rect x="460" y="92" width="430" height="72" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="675.0" y="124.0" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">Menu: Reload Glados Custom Nodes</text>
+<text x="675.0" y="141.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">reload_all_node_modules()</text>
+<path d="M225.0 164 L225.0 178.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="225.0,187 220.0,178.0 230.0,178.0" fill="#718096"/>
+<path d="M675.0 164 L675.0 178.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="675.0,187 670.0,178.0 680.0,178.0" fill="#718096"/>
+<rect x="10" y="188" width="430" height="72" rx="6" fill="#fde8e8" stroke="#c53030" stroke-width="1.5"/>
+<text x="225.0" y="211.6" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">drops the package-qualified sub-modules, but</text>
+<text x="225.0" y="228.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">sys.modules["MyNode"] (bare stem, imported by</text>
+<text x="225.0" y="245.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">utils.functionNamesFromDir) is never removed</text>
+<rect x="460" y="188" width="430" height="72" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="675.0" y="211.6" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">also _purge_modules_in(source dir + AppData dir):</text>
+<text x="675.0" y="228.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">every sys.modules entry loaded from a</text>
+<text x="675.0" y="245.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">node folder goes, bare stems included</text>
+<path d="M225.0 260 L225.0 274.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="225.0,283 220.0,274.0 230.0,274.0" fill="#718096"/>
+<path d="M675.0 260 L675.0 274.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="675.0,283 670.0,274.0 680.0,274.0" fill="#718096"/>
+<rect x="10" y="284" width="430" height="72" rx="6" fill="#fde8e8" stroke="#c53030" stroke-width="1.5"/>
+<text x="225.0" y="307.6" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">_resolve_node_obj checks the bare stem first</text>
+<text x="225.0" y="324.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">old module, old metadata:</text>
+<text x="225.0" y="341.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">reqKwargsFromFunction -&gt; ['a']</text>
+<rect x="460" y="284" width="430" height="72" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="675.0" y="307.6" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">node resolves to ...Real_Time_Analysis.appdata.</text>
+<text x="675.0" y="324.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">ReproNode, fresh metadata:</text>
+<text x="675.0" y="341.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">reqKwargsFromFunction -&gt; ['a', 'b']</text>
+<path d="M225.0 356 L225.0 370.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="225.0,379 220.0,370.0 230.0,370.0" fill="#718096"/>
+<path d="M675.0 356 L675.0 370.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="675.0,379 670.0,370.0 680.0,370.0" fill="#718096"/>
+<rect x="10" y="380" width="430" height="72" rx="6" fill="#fde8e8" stroke="#c53030" stroke-width="1.5"/>
+<text x="225.0" y="403.6" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">RTAnalysisPanel built its widgets once</text>
+<text x="225.0" y="420.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">and is never told about the reload</text>
+<text x="225.0" y="437.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">panel still shows only a</text>
+<rect x="460" y="380" width="430" height="72" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="675.0" y="403.6" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">reload listeners called (add_reload_listener,</text>
+<text x="675.0" y="420.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">held weakly) -&gt; RTAnalysisPanel._onNodesReloaded</text>
+<text x="675.0" y="437.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">-&gt; reloadMethods(): a and b, edits kept</text>
+<rect x="10" y="468" width="880" height="40" rx="6" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.5"/>
+<text x="450.0" y="492.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">Also in the menu handler: terminate_all_rt_subprocesses, so parked or warm RT child processes do not run pre-reload code.</text></svg>

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="470" viewBox="0 0 900 470" font-family="Segoe UI, Arial, sans-serif"><title>MDA worker exception path: abort versus logged</title><rect x="0" y="0" width="900" height="470" fill="#ffffff"/><text x="450" y="26" font-size="16" fill="#1a202c" text-anchor="middle" font-weight="bold">An MDA worker raises: why Glados used to close, and what happens now</text>
+<rect x="20" y="48" width="260" height="66" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="150.0" y="67.55" font-size="13" fill="#1a202c" text-anchor="middle" font-weight="bold">MDA worker thread</text>
+<text x="150.0" y="85.55" font-size="13" fill="#1a202c" text-anchor="middle">engine raises, e.g. "Expected images</text>
+<text x="150.0" y="103.55" font-size="13" fill="#1a202c" text-anchor="middle">did not arrive in circular buffer"</text>
+<rect x="320" y="48" width="260" height="66" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="450.0" y="67.55" font-size="13" fill="#1a202c" text-anchor="middle" font-weight="bold">napari @thread_worker</text>
+<text x="450.0" y="85.55" font-size="13" fill="#1a202c" text-anchor="middle">no `errored` handler connected:</text>
+<text x="450.0" y="103.55" font-size="13" fill="#1a202c" text-anchor="middle">superqt re-raises the error</text>
+<rect x="620" y="48" width="260" height="66" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.6"/>
+<text x="750.0" y="67.55" font-size="13" fill="#1a202c" text-anchor="middle" font-weight="bold">Qt slot on the GUI thread</text>
+<text x="750.0" y="85.55" font-size="13" fill="#1a202c" text-anchor="middle">the exception escapes the slot</text>
+<text x="750.0" y="103.55" font-size="13" fill="#1a202c" text-anchor="middle">(uncaught Python error in PyQt5)</text>
+<path d="M280.0 81.0 L308.0 81.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M318.0 81.0 L308.0 86.0 L308.0 76.0 z" fill="#4a5568"/>
+<path d="M580.0 81.0 L608.0 81.0" fill="none" stroke="#4a5568" stroke-width="2"/>
+<path d="M618.0 81.0 L608.0 86.0 L608.0 76.0 z" fill="#4a5568"/>
+<rect x="20" y="138" width="860" height="100" rx="8" fill="#fdeaea" fill-opacity="0.55" stroke="#c53030" stroke-width="1" stroke-opacity="0.6"/>
+<rect x="20" y="252" width="860" height="100" rx="8" fill="#e6f4ec" fill-opacity="0.55" stroke="#2f855a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="135" y="160" font-size="14" fill="#c53030" text-anchor="start" font-weight="bold">Before: no custom sys.excepthook installed</text>
+<text x="135" y="274" font-size="14" fill="#2f855a" text-anchor="start" font-weight="bold">After: install_exception_hooks() called in GUI_napari.main()</text>
+<rect x="130" y="170" width="330" height="56" rx="6" fill="#fdeaea" stroke="#c53030" stroke-width="1.6"/>
+<text x="295.0" y="193.55" font-size="13" fill="#1a202c" text-anchor="middle">PyQt5 aborts the process</text>
+<text x="295.0" y="211.55" font-size="13" fill="#1a202c" text-anchor="middle">(default behaviour)</text>
+<rect x="520" y="170" width="350" height="56" rx="6" fill="#fdeaea" stroke="#c53030" stroke-width="1.6"/>
+<text x="695.0" y="193.55" font-size="13" fill="#1a202c" text-anchor="middle">exit 127, "WARNING: Traceback ..."</text>
+<text x="695.0" y="211.55" font-size="13" fill="#1a202c" text-anchor="middle">nothing written to the Glados log</text>
+<path d="M460.0 198.0 L508.0 198.0" fill="none" stroke="#c53030" stroke-width="2"/>
+<path d="M518.0 198.0 L508.0 203.0 L508.0 193.0 z" fill="#c53030"/>
+<rect x="130" y="284" width="330" height="56" rx="6" fill="#e6f4ec" stroke="#2f855a" stroke-width="1.6"/>
+<text x="295.0" y="307.55" font-size="13" fill="#1a202c" text-anchor="middle">custom hook logs "Uncaught exception"</text>
+<text x="295.0" y="325.55" font-size="13" fill="#1a202c" text-anchor="middle">(installed right after set_up_logger())</text>
+<rect x="520" y="284" width="350" height="56" rx="6" fill="#e6f4ec" stroke="#2f855a" stroke-width="1.6"/>
+<text x="695.0" y="307.55" font-size="13" fill="#1a202c" text-anchor="middle">app stays alive, failure is in the log</text>
+<text x="695.0" y="325.55" font-size="13" fill="#1a202c" text-anchor="middle">worker's finally reports a failed MDA</text>
+<path d="M460.0 312.0 L508.0 312.0" fill="none" stroke="#2f855a" stroke-width="2"/>
+<path d="M518.0 312.0 L508.0 317.0 L508.0 307.0 z" fill="#2f855a"/>
+<path d="M750.0 114.0 L750.0 126.0 L108.0 126.0 L108.0 198.0 L118.0 198.0" fill="none" stroke="#c53030" stroke-width="2"/>
+<path d="M128.0 198.0 L118.0 203.0 L118.0 193.0 z" fill="#c53030"/>
+<path d="M108.0 198.0 L108.0 312.0 L118.0 312.0" fill="none" stroke="#2f855a" stroke-width="2"/>
+<path d="M128.0 312.0 L118.0 317.0 L118.0 307.0 z" fill="#2f855a"/>
+<rect x="20" y="372" width="860" height="78" rx="6" fill="#f1f3f5" stroke="#718096" stroke-width="1.6"/>
+<text x="450.0" y="397.55" font-size="13" fill="#1a202c" text-anchor="middle">Also changed: run_MILCoreAcquisition_worker catches and logs its own exceptions first; an engine error after a Stop is</text>
+<text x="450.0" y="415.55" font-size="13" fill="#1a202c" text-anchor="middle">logged as a cancel (warning), not a failure. Reproduced with a bare napari thread_worker that raises:</text>
+<text x="450.0" y="433.55" font-size="13" fill="#1a202c" text-anchor="middle">it dies without the hook and prints "STILL ALIVE" with it.</text></svg>

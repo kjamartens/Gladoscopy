@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="Segoe UI, Arial, sans-serif" font-size="14">
+<rect x="0" y="0" width="900" height="600" fill="#ffffff"/>
+<text x="20" y="28" font-size="17" text-anchor="start" font-weight="bold" fill="#1a202c">How feat/external-api reached main (2026-12-02, times CET)</text>
+<path d="M70,80 L800,80" stroke="#a0aec0" stroke-width="3"/>
+<path d="M330,160 L560,160" stroke="#a0aec0" stroke-width="3"/>
+<path d="M130,260 L590,260" stroke="#a0aec0" stroke-width="3"/>
+<path d="M250,340 L250,340" stroke="#a0aec0" stroke-width="3"/>
+<path d="M330,420 L410,420" stroke="#a0aec0" stroke-width="3"/>
+<text x="20" y="60" font-size="13" text-anchor="start" font-weight="bold" fill="#1a202c">main</text>
+<text x="150" y="140" font-size="13" text-anchor="start" font-weight="bold" fill="#1a202c">fix/msvc-runtime-and-plugin-import (PR #22)</text>
+<text x="150" y="238" font-size="13" text-anchor="start" font-weight="bold" fill="#1a202c">feat/external-api (PR #25)</text>
+<text x="20" y="345" font-size="13" text-anchor="start" font-weight="bold" fill="#1a202c">fix/repeated-mda-stale-view</text>
+<text x="20" y="425" font-size="13" text-anchor="start" font-weight="bold" fill="#1a202c">feat/smlm-zfocus-lock (PR #24)</text>
+<path d="M72,91 L126,250" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M126,250 L118.0,242.1 L127.5,238.9 z" fill="#4a5568"/>
+<path d="M567,150 L633,89" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M633,89 L629.0,99.5 L622.3,92.1 z" fill="#4a5568"/>
+<path d="M595,250 L790,91" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M790,91 L785.4,101.2 L779.1,93.4 z" fill="#4a5568"/>
+<path d="M256,331 L323,270" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M323,270 L319.0,280.4 L312.2,273.0 z" fill="#4a5568"/>
+<path d="M412,411 L465,271" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M465,271 L466.1,282.1 L456.8,278.6 z" fill="#4a5568"/>
+<circle cx="70" cy="80" r="11" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="2"/>
+<text x="70" y="108" font-size="13" text-anchor="middle" fill="#1a202c">7bd9419</text>
+<circle cx="640" cy="80" r="11" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="2"/>
+<text x="640" y="85" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">4</text>
+<text x="640" y="108" font-size="13" text-anchor="middle" fill="#1a202c">d52425c</text>
+<circle cx="800" cy="80" r="11" fill="#e6f6ec" stroke="#2f855a" stroke-width="2"/>
+<text x="800" y="85" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">6</text>
+<text x="800" y="108" font-size="13" text-anchor="middle" fill="#1a202c">9ba020f</text>
+<circle cx="330" cy="160" r="11" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="2"/>
+<text x="330" y="188" font-size="13" text-anchor="middle" fill="#1a202c">a1b6986</text>
+<circle cx="560" cy="160" r="11" fill="#fde8e8" stroke="#c53030" stroke-width="2"/>
+<text x="560" y="165" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">3</text>
+<text x="560" y="188" font-size="13" text-anchor="middle" fill="#1a202c">e06986d</text>
+<circle cx="130" cy="260" r="11" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="2"/>
+<text x="130" y="288" font-size="13" text-anchor="middle" fill="#1a202c">edbec3c</text>
+<circle cx="210" cy="260" r="11" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="2"/>
+<text x="210" y="288" font-size="13" text-anchor="middle" fill="#1a202c">c5c1425</text>
+<circle cx="330" cy="260" r="11" fill="#fde8e8" stroke="#c53030" stroke-width="2"/>
+<text x="330" y="265" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">1</text>
+<text x="330" y="288" font-size="13" text-anchor="middle" fill="#1a202c">955eebe</text>
+<circle cx="470" cy="260" r="11" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="2"/>
+<text x="470" y="265" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">2</text>
+<text x="470" y="242" font-size="13" text-anchor="middle" fill="#1a202c">ee579cc</text>
+<circle cx="590" cy="260" r="11" fill="#e6f6ec" stroke="#2f855a" stroke-width="2"/>
+<text x="590" y="265" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">5</text>
+<text x="590" y="288" font-size="13" text-anchor="middle" fill="#1a202c">b564bdf</text>
+<circle cx="250" cy="340" r="11" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="2"/>
+<text x="250" y="368" font-size="13" text-anchor="middle" fill="#1a202c">e00e240</text>
+<circle cx="330" cy="420" r="11" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="2"/>
+<text x="330" y="448" font-size="13" text-anchor="middle" fill="#1a202c">3cebafa</text>
+<circle cx="410" cy="420" r="11" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="2"/>
+<text x="410" y="448" font-size="13" text-anchor="middle" fill="#1a202c">f9291ab</text>
+<circle cx="32" cy="466" r="9" fill="#fde8e8" stroke="#c53030" stroke-width="2"/>
+<text x="32" y="470" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">1</text>
+<text x="52" y="470" font-size="13" text-anchor="start" fill="#1a202c">955eebe: stale-view merged in, one conflict in _build_mda_layer; stricter rule kept (1567 passed)</text>
+<circle cx="32" cy="490" r="9" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="2"/>
+<text x="32" y="494" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">2</text>
+<text x="52" y="494" font-size="13" text-anchor="start" fill="#1a202c">ee579cc: PR #24 merged into the API branch (1583 passed, 4 skipped; z-lock files 24 passed once vectorfit-py was installed)</text>
+<circle cx="32" cy="514" r="9" fill="#fde8e8" stroke="#c53030" stroke-width="2"/>
+<text x="32" y="518" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">3</text>
+<text x="52" y="518" font-size="13" text-anchor="start" fill="#1a202c">e06986d: PR #22 vs main, both MSVC runtime fixes kept, utils.py import removed (1498 passed)</text>
+<circle cx="32" cy="538" r="9" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="2"/>
+<text x="32" y="542" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">4</text>
+<text x="52" y="542" font-size="13" text-anchor="start" fill="#1a202c">d52425c: PR #22 merged first (10:23)</text>
+<circle cx="32" cy="562" r="9" fill="#e6f6ec" stroke="#2f855a" stroke-width="2"/>
+<text x="32" y="566" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">5</text>
+<text x="52" y="566" font-size="13" text-anchor="start" fill="#1a202c">b564bdf: CI fixes, z-lock fit worker pickling and launcher test wait 0.5 s to 5 s</text>
+<circle cx="32" cy="586" r="9" fill="#e6f6ec" stroke="#2f855a" stroke-width="2"/>
+<text x="32" y="590" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">6</text>
+<text x="52" y="590" font-size="13" text-anchor="start" fill="#1a202c">9ba020f: PR #25 merged (10:26), 93 files, +11757/-108</text>
+</svg>

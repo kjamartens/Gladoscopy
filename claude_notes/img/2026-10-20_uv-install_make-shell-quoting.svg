@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 450" width="900" height="450" font-family="Segoe UI, Arial, sans-serif"><defs><marker id="arn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2b6cb0"/></marker><marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2f855a"/></marker><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#c53030"/></marker><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#b7791f"/></marker><marker id="arx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#718096"/></marker></defs><rect x="0" y="0" width="900" height="450" fill="#ffffff"/><text x="10" y="26" font-size="17" font-weight="bold" fill="#1a202c" text-anchor="start">Bug 2 and 3: why make dev broke with no sh.exe on PATH</text>
+<rect x="10" y="44" width="880" height="56" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="450.0" y="68.0" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">Recipe shell = sh.exe if any sh is on PATH (Git Bash, scoop, MSYS), otherwise cmd.exe.</text>
+<text x="450.0" y="85.0" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">$(SHELL) reads sh.exe in BOTH cases, so it cannot tell them apart.</text>
+<rect x="170" y="116" width="230" height="52" rx="6" fill="#f1f3f5" stroke="#718096" stroke-width="1.5"/>
+<text x="285.0" y="138.1" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">original</text>
+<text x="285.0" y="155.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">.venv\Scripts\python.exe</text>
+<rect x="410" y="116" width="230" height="52" rx="6" fill="#f1f3f5" stroke="#718096" stroke-width="1.5"/>
+<text x="525.0" y="138.1" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">first fix: _WINPATH on $(SHELL)</text>
+<text x="525.0" y="155.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">always .venv/Scripts/python.exe</text>
+<rect x="650" y="116" width="230" height="52" rx="6" fill="#f1f3f5" stroke="#718096" stroke-width="1.5"/>
+<text x="765.0" y="138.1" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">final: PYTHON is quoted</text>
+<text x="765.0" y="155.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">".venv/Scripts/python.exe"</text>
+<rect x="10" y="176" width="150" height="62" rx="6" fill="#ffffff" stroke="#718096" stroke-width="1.5"/>
+<text x="85.0" y="211.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">recipe run by sh.exe</text>
+<rect x="170" y="176" width="230" height="62" rx="6" fill="#fde8e8" stroke="#c53030" stroke-width="1.5"/>
+<text x="285.0" y="203.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">sh reads the \S as</text>
+<text x="285.0" y="220.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">an escape</text>
+<rect x="410" y="176" width="230" height="62" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="525.0" y="211.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">works</text>
+<rect x="650" y="176" width="230" height="62" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="765.0" y="211.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">works</text>
+<rect x="10" y="246" width="150" height="62" rx="6" fill="#ffffff" stroke="#718096" stroke-width="1.5"/>
+<text x="85.0" y="281.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">recipe run by cmd.exe</text>
+<rect x="170" y="246" width="230" height="62" rx="6" fill="#f1f3f5" stroke="#718096" stroke-width="1.5"/>
+<text x="285.0" y="281.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">(not the failure hit)</text>
+<rect x="410" y="246" width="230" height="62" rx="6" fill="#fde8e8" stroke="#c53030" stroke-width="1.5"/>
+<text x="525.0" y="273.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">cmd parses it as .venv</text>
+<text x="525.0" y="290.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">plus a /Scripts switch</text>
+<rect x="650" y="246" width="230" height="62" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="765.0" y="281.6" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">works (tested in real cmd)</text>
+<rect x="10" y="324" width="880" height="58" rx="6" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.5"/>
+<text x="450.0" y="349.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">Bug 3: the "@#" comment line in the dev recipe ran as a command under cmd.</text>
+<text x="450.0" y="366.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">It is now a make comment.</text>
+<text x="10" y="410" font-size="13" font-weight="normal" fill="#4a5568" text-anchor="start">Found by the clean-room install: a stock Git for Windows install only adds git\cmd to PATH, so no sh.exe.</text>
+<text x="10" y="429" font-size="13" font-weight="normal" fill="#4a5568" text-anchor="start">Test: tests/test_demo_settings_makefile.py runs the recipe in real cmd and sh.</text></svg>

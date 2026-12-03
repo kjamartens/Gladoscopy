@@ -11,11 +11,20 @@
 - The pymmcore 12.5.1 GUI crash had the same cause as bug 1. A temporary pin to 12.5.0 was **reverted** after the fix.
 - Final results: clean uv install with `make dev` passed in 52 s; fast suite 1482 + 1 passed (~70 s); GUI smoke launch ready in 9.7 s; the user's own `.venv` fast suite: 1483 passed in 47 s.
 
+![Load order of MSVCP140.dll before and after the fix](img/2026-10-20_uv-install_msvcp140-load-order.svg)
+*Bug 1: whichever MSVCP140.dll is loaded first wins; conda Python masked the old Qt copy, uv Python did not, and the preload fixes the order.*
+
 ## Details
+
+![Table of make recipe shell versus path quoting](img/2026-10-20_uv-install_make-shell-quoting.svg)
+*Bugs 2 and 3: the quoted forward-slash path is the only form both recipe shells run.*
 
 **Changes**: Makefile (uv from PATH via `_UV_ON_PATH`, `$(UV)` for build, quoted `PYTHON`, no `env` target), `install_windows.bat`, `.gitattributes` (`*.bat`/`*.cmd` CRLF), README quick install, UserManual install/MM setup/running sections and TOC, CONTRIBUTING, CLAUDE.md, the `install_check`/`shortcuts` hint text, the `profile_startup.ps1` header, and `test_demo_settings_makefile.py` (the old `_WINPATH` test replaced by a behavioural test).
 
 **Clean-room method** (no Sandbox/Hyper-V/Docker on this laptop): a fresh `git init` copy of the tree in `%LOCALAPPDATA%\gcr`; PATH = Windows + Git + a copied `uv.exe`; `UV_CACHE_DIR` cold; `UV_PYTHON_PREFERENCE=only-managed`; `APPDATA` redirected. GUI smoke: a runpy launcher patching `appdirs.user_data_dir` plus `NAPARI_CONFIG`, running `--auto-demo --startup-exit --allow-second-instance`. Scripts were in the session scratchpad.
+
+![install_windows.bat pipeline, timing bar and results](img/2026-10-20_uv-install_pipeline-and-timing.svg)
+*Clean-room cold install: where the 900 s went, and the results after the fixes.*
 
 **Errors hit along the way**:
 - The harness sets `NoDefaultCurrentDirectoryInExePath=1`, so cmd won't run a bare `.bat` from the cwd.

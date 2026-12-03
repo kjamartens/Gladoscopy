@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 612" width="900" height="612" font-family="Segoe UI, Arial, sans-serif" font-size="13">
+<rect x="0" y="0" width="900" height="612" fill="#ffffff"/>
+<text x="20" y="28" font-size="17" font-weight="bold" fill="#1a202c">How the session ran: asks, decisions, corrections, merge</text>
+<polygon points="112,44 248,44 258,62 248,80 112,80" fill="#2b6cb0"/>
+<text x="122" y="67" fill="#ffffff" font-weight="bold">1 Ask + explore</text>
+<polygon points="270,44 406,44 416,62 406,80 270,80" fill="#2b6cb0"/>
+<text x="280" y="67" fill="#ffffff" font-weight="bold">2 Plan + decisions</text>
+<polygon points="428,44 564,44 574,62 564,80 428,80" fill="#2b6cb0"/>
+<text x="438" y="67" fill="#ffffff" font-weight="bold">3 Build</text>
+<polygon points="586,44 722,44 732,62 722,80 586,80" fill="#2b6cb0"/>
+<text x="596" y="67" fill="#ffffff" font-weight="bold">4 Verify + fixes</text>
+<polygon points="744,44 880,44 890,62 880,80 744,80" fill="#2b6cb0"/>
+<text x="754" y="67" fill="#ffffff" font-weight="bold">5 Merge + follow-up</text>
+<rect x="20" y="92" width="76" height="150" rx="5" fill="#b7791f"/>
+<text x="58" y="172.0" text-anchor="middle" fill="#ffffff" font-weight="bold" font-size="14">User</text>
+<rect x="104" y="92" width="786" height="150" rx="5" fill="#f7fafc" stroke="#e2e8f0"/>
+<rect x="112" y="100" width="146" height="122" rx="5" fill="#fffaf0" stroke="#b7791f" stroke-width="1.5"/>
+<text x="120" y="122" fill="#1a202c">Asks: repeat loops</text>
+<text x="120" y="139" fill="#1a202c">in the loop order,</text>
+<text x="120" y="156" fill="#1a202c">plus external API</text>
+<text x="120" y="173" fill="#1a202c">changes; then a</text>
+<text x="120" y="190" fill="#1a202c">Store metadata</text>
+<text x="120" y="207" fill="#1a202c">option</text>
+<rect x="270" y="100" width="146" height="122" rx="5" fill="#fffaf0" stroke="#b7791f" stroke-width="1.5"/>
+<text x="278" y="122" fill="#1a202c">Answers the</text>
+<text x="278" y="139" fill="#1a202c">questions:</text>
+<text x="278" y="156" fill="#1a202c">- loop table UI</text>
+<text x="278" y="173" fill="#1a202c">- count + interval</text>
+<text x="278" y="190" fill="#1a202c">- dataset + side-car</text>
+<text x="278" y="207" fill="#1a202c">  files</text>
+<rect x="428" y="100" width="146" height="122" rx="5" fill="#fffaf0" stroke="#b7791f" stroke-width="1.5"/>
+<text x="436" y="122" fill="#1a202c">Interrupts twice</text>
+<text x="436" y="139" fill="#1a202c">about git:</text>
+<text x="436" y="156" fill="#1a202c">'pull in latest</text>
+<text x="436" y="173" fill="#1a202c">changes from main',</text>
+<text x="436" y="190" fill="#1a202c">then 'ok now finally</text>
+<text x="436" y="207" fill="#1a202c">go ahead'</text>
+<rect x="586" y="100" width="146" height="122" rx="5" fill="#fffaf0" stroke="#b7791f" stroke-width="1.5"/>
+<text x="594" y="122" fill="#1a202c">Three corrections:</text>
+<text x="594" y="139" fill="#1a202c">- add the git commit</text>
+<text x="594" y="156" fill="#1a202c">- files inside the</text>
+<text x="594" y="173" fill="#1a202c">  folder (screenshot)</text>
+<text x="594" y="190" fill="#1a202c">- elapsed time</text>
+<text x="594" y="207" fill="#1a202c">  looked wrong</text>
+<rect x="744" y="100" width="146" height="88" rx="5" fill="#fffaf0" stroke="#b7791f" stroke-width="1.5"/>
+<text x="752" y="122" fill="#1a202c">12-03 asks: is a</text>
+<text x="752" y="139" fill="#1a202c">repeat MDA 1 big</text>
+<text x="752" y="156" fill="#1a202c">mda or many</text>
+<text x="752" y="173" fill="#1a202c">stitched together?</text>
+<rect x="20" y="252" width="76" height="150" rx="5" fill="#2b6cb0"/>
+<text x="58" y="332.0" text-anchor="middle" fill="#ffffff" font-weight="bold" font-size="14">Claude</text>
+<rect x="104" y="252" width="786" height="150" rx="5" fill="#f7fafc" stroke="#e2e8f0"/>
+<rect x="112" y="260" width="146" height="122" rx="5" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="120" y="282" fill="#1a202c">3 parallel</text>
+<text x="120" y="299" fill="#1a202c">read-only Explore</text>
+<text x="120" y="316" fill="#1a202c">agents: plan</text>
+<text x="120" y="333" fill="#1a202c">building, per-frame</text>
+<text x="120" y="350" fill="#1a202c">metadata, API MDA</text>
+<text x="120" y="367" fill="#1a202c">surface</text>
+<rect x="270" y="260" width="146" height="71" rx="5" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="278" y="282" fill="#1a202c">Plan file,</text>
+<text x="278" y="299" fill="#1a202c">approved through</text>
+<text x="278" y="316" fill="#1a202c">plan mode</text>
+<rect x="428" y="260" width="146" height="122" rx="5" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="436" y="282" fill="#1a202c">plan model,</text>
+<text x="436" y="299" fill="#1a202c">backend wiring,</text>
+<text x="436" y="316" fill="#1a202c">loop-order UI,</text>
+<text x="436" y="333" fill="#1a202c">metadata recorder,</text>
+<text x="436" y="350" fill="#1a202c">API / clients /</text>
+<text x="436" y="367" fill="#1a202c">console, tests, docs</text>
+<rect x="586" y="260" width="146" height="122" rx="5" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="594" y="282" fill="#1a202c">Fixes all three the</text>
+<text x="594" y="299" fill="#1a202c">same day. Suite:</text>
+<text x="594" y="316" fill="#1a202c">1702 passed. App</text>
+<text x="594" y="333" fill="#1a202c">run through the API</text>
+<text x="594" y="350" fill="#1a202c">on two backends</text>
+<text x="594" y="367" fill="#1a202c">(next figure)</text>
+<rect x="744" y="260" width="146" height="105" rx="5" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="752" y="282" fill="#1a202c">Answers: one flat</text>
+<text x="752" y="299" fill="#1a202c">event list, one</text>
+<text x="752" y="316" fill="#1a202c">run_mda / one</text>
+<text x="752" y="333" fill="#1a202c">Acquisition, one</text>
+<text x="752" y="350" fill="#1a202c">dataset</text>
+<rect x="20" y="412" width="76" height="150" rx="5" fill="#2f855a"/>
+<text x="58" y="492.0" text-anchor="middle" fill="#ffffff" font-weight="bold" font-size="14">Git / PR</text>
+<rect x="104" y="412" width="786" height="150" rx="5" fill="#f7fafc" stroke="#e2e8f0"/>
+<rect x="428" y="420" width="146" height="139" rx="5" fill="#f0fff4" stroke="#2f855a" stroke-width="1.5"/>
+<text x="436" y="442" fill="#1a202c">Checkout flips to</text>
+<text x="436" y="459" fill="#1a202c">main, mda_plan.py</text>
+<text x="436" y="476" fill="#1a202c">stashed. Recovery:</text>
+<text x="436" y="493" fill="#1a202c">checkout branch,</text>
+<text x="436" y="510" fill="#1a202c">ff-merge main,</text>
+<text x="436" y="527" fill="#1a202c">stash pop,</text>
+<text x="436" y="544" fill="#1a202c">unset upstream</text>
+<rect x="744" y="420" width="146" height="105" rx="5" fill="#f0fff4" stroke="#2f855a" stroke-width="1.5"/>
+<text x="752" y="442" fill="#1a202c">Commit 662950a,</text>
+<text x="752" y="459" fill="#1a202c">PR #27 merged</text>
+<text x="752" y="476" fill="#1a202c">2026-12-02 16:13 UTC</text>
+<text x="752" y="493" fill="#1a202c">(also carried 8cae9dd,</text>
+<text x="752" y="510" fill="#1a202c">mda.armed)</text>
+<rect x="586" y="100" width="146" height="123" rx="5" fill="none" stroke="#c53030" stroke-width="2.5"/>
+<text x="112" y="650" fill="#4a5568"></text>
+<text x="20" y="592" fill="#4a5568">Started 13:11 on 12-02. Red outline = the user's corrections after the first delivery.</text>
+</svg>

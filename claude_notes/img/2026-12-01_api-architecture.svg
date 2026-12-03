@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 540" width="900" height="540" font-family="Segoe UI, Arial, sans-serif" font-size="14">
+<rect x="0" y="0" width="900" height="540" fill="#ffffff"/>
+<text x="20" y="28" font-size="17" text-anchor="start" font-weight="bold" fill="#1a202c">External API: which code runs on which thread</text>
+<text x="20" y="62" font-size="13" text-anchor="start" fill="#4a5568">Clients (other processes)</text>
+<rect x="20" y="75" width="160" height="56" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="100.0" y="98.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">Python</text>
+<text x="100.0" y="116.5" font-size="13" text-anchor="middle" fill="#1a202c">GladosClient</text>
+<rect x="20" y="150" width="160" height="56" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="100.0" y="173.6" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">MATLAB</text>
+<text x="100.0" y="191.6" font-size="13" text-anchor="middle" fill="#1a202c">glados.Client</text>
+<rect x="20" y="225" width="160" height="56" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="100.0" y="248.6" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">Browser</text>
+<text x="100.0" y="266.6" font-size="13" text-anchor="middle" fill="#1a202c">console / glados.js</text>
+<path d="M180,103 L206,103 L206,180" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M180,178 L206,178" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M180,253 L206,253 L206,180" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M206,180 L338,180" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M338,180 L328.0,185.0 L328.0,175.0 z" fill="#4a5568"/>
+<text x="272" y="160" font-size="13" text-anchor="middle" fill="#1a202c">HTTP + WebSocket</text>
+<text x="272" y="204" font-size="13" text-anchor="middle" fill="#1a202c">127.0.0.1:8765</text>
+<rect x="340" y="48" width="545" height="440" rx="10" fill="#f7f8fa" stroke="#718096" stroke-width="1.5"/>
+<text x="356" y="68" font-size="13" text-anchor="start" fill="#4a5568">Glados process</text>
+<rect x="360" y="82" width="505" height="104" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="612.5" y="111.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">API server thread (uvicorn, daemon)</text>
+<text x="612.5" y="129.6" font-size="13" text-anchor="middle" fill="#1a202c">GuardMiddleware: Host, origin, token</text>
+<text x="612.5" y="147.6" font-size="13" text-anchor="middle" fill="#1a202c">routes call api/ops from sync def handlers</text>
+<text x="612.5" y="165.6" font-size="13" text-anchor="middle" fill="#1a202c">(FastAPI worker pool, never the GUI thread)</text>
+<rect x="360" y="250" width="160" height="62" rx="6" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="440.0" y="276.6" font-size="13" text-anchor="middle" fill="#1a202c">ctx.mil()</text>
+<text x="440.0" y="294.6" font-size="13" text-anchor="middle" fill="#1a202c">ctx.on_owner(fn)</text>
+<rect x="540" y="250" width="160" height="62" rx="6" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="620.0" y="276.6" font-size="13" text-anchor="middle" fill="#1a202c">ctx.gui_call(fn)</text>
+<text x="620.0" y="294.6" font-size="13" text-anchor="middle" fill="#1a202c">napari bridge, wait=True</text>
+<rect x="720" y="250" width="145" height="62" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="792.5" y="276.6" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">EventBus</text>
+<text x="792.5" y="294.6" font-size="13" text-anchor="middle" fill="#1a202c">seq ring of events</text>
+<rect x="360" y="392" width="160" height="72" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="440.0" y="414.6" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">MicroscopeService</text>
+<text x="440.0" y="432.6" font-size="13" text-anchor="middle" fill="#1a202c">owner thread</text>
+<text x="440.0" y="450.6" font-size="13" text-anchor="middle" fill="#1a202c">MIL, hardware</text>
+<rect x="540" y="392" width="160" height="72" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="620.0" y="414.6" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">Qt GUI thread</text>
+<text x="620.0" y="432.6" font-size="13" text-anchor="middle" fill="#1a202c">napari, nodz</text>
+<text x="620.0" y="450.6" font-size="13" text-anchor="middle" fill="#1a202c">recipes, RT panel</text>
+<rect x="720" y="392" width="145" height="72" rx="6" fill="#f1f3f5" stroke="#718096" stroke-width="1.5"/>
+<text x="792.5" y="414.6" font-size="13" text-anchor="middle" font-weight="bold" fill="#1a202c">Hooks in Glados</text>
+<text x="792.5" y="432.6" font-size="13" text-anchor="middle" fill="#1a202c">frames, MDA, recipe,</text>
+<text x="792.5" y="450.6" font-size="13" text-anchor="middle" fill="#1a202c">RT results, hardware</text>
+<path d="M440,186 L440,248" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M440,248 L435.0,238.0 L445.0,238.0 z" fill="#4a5568"/>
+<path d="M620,186 L620,248" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M620,248 L615.0,238.0 L625.0,238.0 z" fill="#4a5568"/>
+<path d="M440,312 L440,390" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M440,390 L435.0,380.0 L445.0,380.0 z" fill="#4a5568"/>
+<text x="448" y="356" font-size="13" text-anchor="start" fill="#1a202c">queued, FIFO</text>
+<path d="M620,312 L620,390" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M620,390 L615.0,380.0 L625.0,380.0 z" fill="#4a5568"/>
+<text x="628" y="356" font-size="13" text-anchor="start" fill="#1a202c">queued signal</text>
+<path d="M792,392 L792,314" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M792,314 L797.0,324.0 L787.0,324.0 z" fill="#4a5568"/>
+<text x="800" y="356" font-size="13" text-anchor="start" fill="#1a202c">publish()</text>
+<path d="M792,250 L792,188" fill="none" stroke="#4a5568" stroke-width="1.6"/>
+<path d="M792,188 L797.0,198.0 L787.0,198.0 z" fill="#4a5568"/>
+<text x="800" y="224" font-size="13" text-anchor="start" fill="#1a202c">long-poll / WS</text>
+<rect x="20" y="500" width="865" height="30" rx="6" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.5"/>
+<text x="452.5" y="519.5" font-size="13" text-anchor="middle" fill="#1a202c">Rule: never wait on the GUI thread, and never do a bridge wait from the owner thread.</text>
+</svg>

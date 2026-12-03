@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 476" width="900" height="476" font-family="Segoe UI, Arial, sans-serif" font-size="13">
+<rect x="0" y="0" width="900" height="476" fill="#ffffff"/>
+<text x="20" y="28" font-size="17" font-weight="bold" fill="#1a202c">What was checked, and what was not</text>
+<rect x="20" y="48" width="860" height="58" rx="5" fill="#f0fff4" stroke="#2f855a" stroke-width="1.5"/>
+<text x="34" y="82" font-weight="bold" fill="#1a202c" font-size="14">Full test suite</text>
+<rect x="262" y="62" width="100" height="30" rx="4" fill="#2f855a"/>
+<text x="312" y="82" text-anchor="middle" fill="#ffffff" font-weight="bold">PASSED</text>
+<text x="378" y="73" fill="#1a202c">1702 passed. First run 1694 passed + 6 failed (pinned code shapes,</text>
+<text x="378" y="92" fill="#4a5568">one order-flaky test); then 1700, 1701, 1702 (~5 min each).</text>
+<rect x="20" y="114" width="860" height="58" rx="5" fill="#f0fff4" stroke="#2f855a" stroke-width="1.5"/>
+<text x="34" y="148" font-weight="bold" fill="#1a202c" font-size="14">PyMMCorePlus (demo), via API</text>
+<rect x="262" y="128" width="100" height="30" rx="4" fill="#2f855a"/>
+<text x="312" y="148" text-anchor="middle" fill="#ffffff" font-weight="bold">VERIFIED</text>
+<text x="378" y="139" fill="#1a202c">r1x3 &gt; z5 &gt; t13: 195 events, layer (3, 13, 5, 512, 512) labelled</text>
+<text x="378" y="158" fill="#4a5568">r1, time, z; frames.csv has 195 rows; 13 devices in the snapshot.</text>
+<rect x="20" y="180" width="860" height="58" rx="5" fill="#f0fff4" stroke="#2f855a" stroke-width="1.5"/>
+<text x="34" y="214" font-weight="bold" fill="#1a202c" font-size="14">Python backend (MMConfig_demo.cfg)</text>
+<rect x="262" y="194" width="100" height="30" rx="4" fill="#2f855a"/>
+<text x="312" y="214" text-anchor="middle" fill="#ffffff" font-weight="bold">VERIFIED</text>
+<text x="378" y="205" fill="#1a202c">Same plan; ns stamps found in each NDTiff frame's metadata on both</text>
+<text x="378" y="224" fill="#4a5568">backends; timed outer repeat started its passes 1.0 s apart.</text>
+<rect x="20" y="246" width="860" height="58" rx="5" fill="#f0fff4" stroke="#2f855a" stroke-width="1.5"/>
+<text x="34" y="280" font-weight="bold" fill="#1a202c" font-size="14">Refusals and options</text>
+<rect x="262" y="260" width="100" height="30" rx="4" fill="#2f855a"/>
+<text x="312" y="280" text-anchor="middle" fill="#ffffff" font-weight="bold">VERIFIED</text>
+<text x="378" y="271" fill="#1a202c">Undefined repeat: HTTP 400. Timed repeat inside a loop (Python backend):</text>
+<text x="378" y="290" fill="#4a5568">HTTP 400. store_metadata off wrote no files. mkdocs --strict clean.</text>
+<rect x="20" y="312" width="860" height="58" rx="5" fill="#fffaf0" stroke="#b7791f" stroke-width="1.5"/>
+<text x="34" y="346" font-weight="bold" fill="#1a202c" font-size="14">Loop order panel</text>
+<rect x="262" y="326" width="100" height="30" rx="4" fill="#b7791f"/>
+<text x="312" y="346" text-anchor="middle" fill="#ffffff" font-weight="bold">PARTLY</text>
+<text x="378" y="337" fill="#1a202c">Seen in offscreen renders and through the API;</text>
+<text x="378" y="356" fill="#4a5568">not clicked through by hand.</text>
+<rect x="20" y="378" width="860" height="58" rx="5" fill="#fff5f5" stroke="#c53030" stroke-width="1.5"/>
+<text x="34" y="412" font-weight="bold" fill="#1a202c" font-size="14">Java backend, MATLAB client</text>
+<rect x="262" y="392" width="100" height="30" rx="4" fill="#c53030"/>
+<text x="312" y="412" text-anchor="middle" fill="#ffffff" font-weight="bold">NOT TESTED</text>
+<text x="378" y="403" fill="#1a202c">No running Micro-Manager / no MATLAB on the dev laptop.</text>
+<text x="378" y="422" fill="#4a5568">Java finalisation read-back covered only by a unit test.</text>
+</svg>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 322" width="900" height="322" font-family="Segoe UI, Arial, sans-serif"><defs><marker id="arn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2b6cb0"/></marker><marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2f855a"/></marker><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#c53030"/></marker><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#b7791f"/></marker><marker id="arx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#718096"/></marker></defs><rect x="0" y="0" width="900" height="322" fill="#ffffff"/><text x="10" y="26" font-size="17" font-weight="bold" fill="#1a202c" text-anchor="start">After a reload: what picks up the new code and what does not</text>
+<rect x="10" y="44" width="430" height="34" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="225.0" y="65.5" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">Refreshed</text>
+<rect x="460" y="44" width="430" height="34" rx="6" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.5"/>
+<text x="675.0" y="65.5" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">Not refreshed (open items)</text>
+<rect x="460" y="88" width="430" height="66" rx="6" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.5"/>
+<text x="675.0" y="117.0" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">RT nodes already placed in a Nodz graph</text>
+<text x="675.0" y="134.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">keep their old parameter dialogs</text>
+<rect x="460" y="164" width="430" height="66" rx="6" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.5"/>
+<text x="675.0" y="193.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">Running analyses keep their old code until</text>
+<text x="675.0" y="210.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">deactivated and reactivated</text>
+<rect x="10" y="88" width="430" height="66" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="225.0" y="117.0" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">RT-analysis kwargs: sys.modules entries purged,</text>
+<text x="225.0" y="134.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">node resolves to the new module</text>
+<rect x="10" y="164" width="430" height="66" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="225.0" y="193.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">RTAnalysisPanel widgets rebuilt (selection and</text>
+<text x="225.0" y="210.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">non-default values kept, running methods keep copy)</text>
+<rect x="10" y="240" width="430" height="66" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="225.0" y="269.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">Parked / warm RT subprocess workers are terminated;</text>
+<text x="225.0" y="286.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">WarmSubprocessPool.try_claim restarts the pool</text></svg>

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" width="900" height="520" font-family="Segoe UI, Arial, sans-serif"><defs><marker id="arn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2b6cb0"/></marker><marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2f855a"/></marker><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#c53030"/></marker><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#b7791f"/></marker><marker id="arx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#718096"/></marker></defs><rect x="0" y="0" width="900" height="520" fill="#ffffff"/><text x="10" y="26" font-size="17" font-weight="bold" fill="#1a202c" text-anchor="start">Fix 2: _build_mda_layer re-points a layer only on an exact shape and dtype match</text>
+<rect x="190" y="44" width="520" height="46" rx="6" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="450.0" y="63.0" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">Acquire -&gt; _build_mda_layer(...)</text>
+<text x="450.0" y="80.0" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">an old layer with this name exists; the plan needs shape = expected</text>
+<path d="M450 90 L450.0 108.0" fill="none" stroke="#718096" stroke-width="2"/>
+<polygon points="450,117 445.0,108.0 455.0,108.0" fill="#718096"/>
+<rect x="110" y="118" width="680" height="70" rx="6" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.5"/>
+<text x="450.0" y="149.1" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">Is old_layer.data.shape == expected (leading dims + frame h, w)</text>
+<text x="450.0" y="166.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">AND the dtype equal?</text>
+<path d="M280 188 L280.0 223.0" fill="none" stroke="#2f855a" stroke-width="2"/>
+<polygon points="280,232 275.0,223.0 285.0,223.0" fill="#2f855a"/>
+<path d="M620 188 L620.0 223.0" fill="none" stroke="#c53030" stroke-width="2"/>
+<polygon points="620,232 615.0,223.0 625.0,223.0" fill="#c53030"/>
+<text x="290" y="216" font-size="13" font-weight="bold" fill="#2f855a" text-anchor="start">yes</text>
+<text x="630" y="216" font-size="13" font-weight="bold" fill="#c53030" text-anchor="start">no</text>
+<rect x="10" y="233" width="440" height="100" rx="6" fill="#e6f6ec" stroke="#2f855a" stroke-width="1.5"/>
+<text x="230.0" y="262.1" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">Re-point the existing layer</text>
+<text x="230.0" y="279.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">if its data is not already the store:</text>
+<text x="230.0" y="296.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">layer.data = store</text>
+<text x="230.0" y="313.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">then layer.refresh()</text>
+<rect x="460" y="233" width="430" height="100" rx="6" fill="#fdf3dc" stroke="#b7791f" stroke-width="1.5"/>
+<text x="675.0" y="262.1" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">Replace the layer</text>
+<text x="675.0" y="279.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">log "Replacing layer ...", viewer.layers.remove(old),</text>
+<text x="675.0" y="296.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">viewer.add_image(store), reset_view()</text>
+<text x="675.0" y="313.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">~2 s of napari work, only when the shape changed</text>
+<rect x="10" y="360" width="880" height="62" rx="6" fill="#fde8e8" stroke="#c53030" stroke-width="1.5"/>
+<text x="450.0" y="387.1" font-size="13" font-weight="bold" fill="#1a202c" text-anchor="middle">Before: the condition was old_layer.ndim == len(expected)</text>
+<text x="450.0" y="404.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">a new MDA with a different XY size (same ndim) was re-pointed and kept showing the previous MDA</text>
+<rect x="10" y="436" width="880" height="62" rx="6" fill="#f1f3f5" stroke="#718096" stroke-width="1.5"/>
+<text x="450.0" y="463.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">Why: napari 0.7 may not rebuild the slice/texture for a same-ndim, different-shape data swap.</text>
+<text x="450.0" y="480.1" font-size="13" font-weight="normal" fill="#1a202c" text-anchor="middle">This is from the session code comment and was not reproduced; never confirmed in the app.</text></svg>
