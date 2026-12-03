@@ -121,6 +121,14 @@ class MDAConfig:
         "accuracy matters more than trigger sync for your setup. Only "
         "applies to the MMCORE_PLUS backend.",
         input_type="dropdown", options=["True", "False"], hidden=True)
+    arm_once_trigger_timeout_s: float = setting(
+        60.0,
+        "Arm-once: seconds to wait for the next trigger",
+        "With 'Arm camera once' (Core/arm_once.py) the camera is armed for the "
+        "whole plan and waits for external triggers. If no frame arrives for "
+        "this long, the acquisition ends with the frames it has. The API's "
+        "trigger_timeout_s overrides it per MDA.",
+        hidden=True)
     pycromanager_wait_for_z_settle: str = setting(
         "False",
         "Wait for Z to settle before arming the camera (pycromanager Python backend)",

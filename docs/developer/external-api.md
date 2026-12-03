@@ -117,13 +117,15 @@ MDAs are described in [useq-schema](https://pymmcore-plus.github.io/useq-schema/
 
 ### Repeats and stored metadata
 
-`POST /mda` takes three fields besides the sequence:
+`POST /mda` takes these fields besides the sequence:
 
 | Field | Meaning |
 |---|---|
 | `repeats` | Counted repeat loops by key: `{"r1": {"count": 10}, "r2": {"count": 3, "interval_s": 5}}`. Keys are `r1`, `r2`, ... |
 | `loop_order` | Every loop, outermost first: the sequence's axis letters (`t p c z`) mixed with the repeat keys, e.g. `["r2", "p", "r1", "z", "t"]`. It overrides the sequence's `axis_order`. A repeat left out goes outermost. |
 | `store_metadata` | Default `true`. For a saved run, writes `<name>_metadata.json` and `<name>_frames.csv` into the dataset folder. |
+| `arm_once` | Default `false`. For an externally triggered camera: arm it once for the whole plan. See [Arm the camera once](#arm-the-camera-once). |
+| `trigger_timeout_s` | With `arm_once`: seconds without a frame after which the run ends with what it has. Default: the hidden `arm_once_trigger_timeout_s` setting (60). |
 
 A repeat runs the loops inside it `count` times and becomes an axis of the data under its key. The response adds `loop_order`, `repeats` and, with repeats, `sizes` (`{"r1": 10, "z": 5, "time": 13}`); `events` counts every frame.
 
@@ -179,7 +181,7 @@ Every event is `{seq, t, topic, type, data}`. You filter by topic, by `topic.typ
 | Event | When |
 |---|---|
 | `acq.mode_changed` `{mode, on}` | Live or MDA mode flips, from any source. |
-| `mda.started` `{id, layer_name, save_folder, save_name, loop_order, store_metadata}` / `mda.finished` `{success, cancelled, path, metadata_path}` | Every MDA: from the GUI, from recipes or from the API. `id` is the `acquisition_id` of `POST /mda`. |
+| `mda.started` `{id, layer_name, save_folder, save_name, loop_order, store_metadata, arm_once}` / `mda.finished` `{success, cancelled, path, metadata_path}` | Every MDA: from the GUI, from recipes or from the API. `id` is the `acquisition_id` of `POST /mda`. |
 | `mda.armed` `{id, layer_name, save_path_expected, n_images_expected}` | Once per MDA, when the camera is ready for hardware triggers. See [Hardware-triggered MDAs](#hardware-triggered-mdas). |
 | `frame.live` / `frame.mda` `{counter, shape, dtype, axes}` | Each frame, rate-limited (`frame_event_max_hz`). Metadata only; fetch pixels separately. |
 | `snap.done` | A snap taken through the API. |
@@ -223,10 +225,42 @@ g.waitFor('mda.finished', 600);
 
 When it fires depends on the backend:
 
-* **PyMMCorePlus:** right after `startSequenceAcquisition` returned, for a hardware-sequenced burst; just before the first `snapImage`, for a plan with no sequenced event. The first burst only: with several bursts (one per z-step with `time_plan.interval = 0`) the camera is re-armed for each, and `mda.armed` does not repeat. A client that triggers across bursts needs a generator that is gated by the camera (the Z-settle option in the MDA panel closes, but does not remove, the gap between bursts).
+* **PyMMCorePlus:** right after `startSequenceAcquisition` returned, for a hardware-sequenced burst; just before the first `snapImage`, for a plan with no sequenced event. The first burst only: with several bursts (one per z-step with `time_plan.interval = 0`) the camera is re-armed for each, and `mda.armed` does not repeat. Use `arm_once` (below) when triggers run across bursts.
 * **PycroManager (Python and Java engines):** the engine arms the camera itself, out of Glados' reach, so Glados polls the core and publishes as soon as it reports a running sequence acquisition or the first frame arrives. A plan that snaps one image per event never reports a sequence: `mda.armed` then comes with the first frame or, at the latest, 30 s after the start.
+* **Any backend with `arm_once`:** right after the one `startSequenceAcquisition` of the run; the camera then stays armed until the last frame.
 
 On PyMMCorePlus the MDA's napari layer (named `layer_name`) is also created before the acquisition starts, as it is on PycroManager, so clients that wait for the layer keep working. With `vis_method` other than `multiDstack` there is no pre-built layer on either backend; use `mda.armed`.
+
+### Arm the camera once
+
+Without it, every engine runs a triggered z-stack as one camera sequence **per z-plane**: stop the camera, move Z, arm it again. While that happens the camera ignores triggers. On a Kinetix rig the gap from a block's last trigger to the next arm measured 60–137 ms. A trigger generator that free-runs through it (a DAQ waveform with a fixed pause per z-step) loses the start of a block. From then on, every frame carries the next block's label, and the last block waits `timeout_first_frame` (60 s) for triggers that never come.
+
+With `arm_once: true` the camera is armed **once**, for every frame of the plan. Frame *i* is event *i*. Whenever Z, XY, the channel preset or the properties change between consecutive events, Glados sets them while the camera stays armed. It does so as soon as the previous block's last frame has landed in the buffer, and never waits for the stage to settle. This works on all three backends. On PycroManager, Glados drives the camera itself instead of the Acquisition engine and always writes NDTiff (`<name>_1`, as pycromanager names it).
+
+```python
+g.run_mda({"time_plan": {"interval": 0, "loops": 13}, "z_plan": {"range": 6, "step": 1},
+           "axis_order": "zt"},
+          repeats={"r1": 5}, loop_order=["r1", "z", "t"], arm_once=True,
+          save_folder="C:/data", save_name="triggered")
+armed = g.wait_for("mda.armed", timeout=60)       # now start the DAQ: 455 pulses in total
+g.wait_for("mda.finished", timeout=600)
+```
+
+```matlab
+g.runMda(seq, 'C:/data', 'triggered', 'MDA', 'repeats', struct('r1', 5), ...
+         'loop_order', {{'r1', 'z', 't'}}, 'arm_once', true);
+armed = g.waitFor('mda.armed', 60);
+startDaq(armed.data.n_images_expected);
+g.waitFor('mda.finished', 600);
+```
+
+What the trigger side must still guarantee:
+
+* Exactly `n_images_expected` pulses, and no pulse before `mda.armed`.
+* The pause between two blocks (z-planes, repeats, positions) must cover the **stage move**, now that it no longer has to cover a re-arm. The move goes out within a millisecond or so of the block's last frame. A pulse that arrives while Z still moves is not lost; it just images a plane in transit.
+* All timing comes from the trigger, so a plan with a Time interval or a repeat `interval_s` is refused (`400`). So are mixed exposures (one sequence has one exposure), autofocus events, and per-event SLM images or ROIs.
+
+If no frame arrives for `trigger_timeout_s` (default 60 s), the run ends with what it has, and the log says how many frames are missing. `DELETE /mda` ends it at once, even while it waits for triggers.
 
 ## Sending signals into Glados
 

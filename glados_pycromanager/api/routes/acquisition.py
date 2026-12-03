@@ -52,6 +52,16 @@ class MdaBody(BaseModel):
     store_metadata: bool = Field(
         True, description="For a saved run: per-frame metadata into the dataset where "
                           "possible, plus <name>_metadata.json and <name>_frames.csv in its folder.")
+    arm_once: bool = Field(
+        False, description="Externally triggered camera: arm it once for the whole plan "
+                           "(one camera sequence of every frame) and change Z / XY / channel "
+                           "between trigger blocks while it stays armed. Wait for `mda.armed` "
+                           "before triggering. Plans with a time or repeat interval, mixed "
+                           "exposures or autofocus are refused (400).")
+    trigger_timeout_s: float | None = Field(
+        None, gt=0, description="arm_once only: seconds without a frame after which the run "
+                                "ends with what it has (default: the arm_once_trigger_timeout_s "
+                                "setting, 60).")
 
 
 def router(ctx, settings):
@@ -75,7 +85,8 @@ def router(ctx, settings):
                              focus_device=body.focus_device, stop_live=body.stop_live,
                              loop_order=body.loop_order,
                              repeats={k: v.model_dump() for k, v in (body.repeats or {}).items()},
-                             store_metadata=body.store_metadata)
+                             store_metadata=body.store_metadata,
+                             arm_once=body.arm_once, trigger_timeout_s=body.trigger_timeout_s)
 
     @r.get("/mda")
     def mda_state():

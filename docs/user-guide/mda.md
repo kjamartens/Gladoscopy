@@ -22,6 +22,11 @@ The Multi-D acquisition tab covers and extends Micro-Manager's Multi-D acquisiti
   deleted afterwards. With the PyMMCorePlus backend the file format is set in *Adv. settings*
   (NDTiff by default, or OME-TIFF / OME-Zarr). **Store metadata** is described
   [below](#store-metadata).
+  **Arm camera once (external trigger)** acquires the whole plan as one camera sequence: the
+  camera is armed once and stays armed while Z, XY and the channel change between trigger blocks,
+  so no trigger is lost to re-arming the camera per z-plane. Use it only when an external trigger
+  drives the camera, with all intervals at 0 and one exposure (the panel refuses other plans). Z is
+  never waited for, so leave the trigger enough time between blocks for the stage to move.
 
 **Acquire** runs the acquisition and shows it in napari as it comes in.
 

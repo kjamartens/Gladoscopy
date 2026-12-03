@@ -219,12 +219,51 @@ def test_the_state_file_stores_loop_order_and_repeats(make_panel):
     panel = make_panel(loop_order=["r1", "z", "t"], repeats={"r1": {"count": 2}})
     panel.get_MDA_events_from_GUI()
     stored = {key: value for key, value in vars(panel).items()
-              if key in ("loop_order", "repeats", "store_metadata")
+              if key in ("loop_order", "repeats", "store_metadata", "arm_once")
               and key not in panel.storingExceptions}
     assert json.loads(json.dumps(stored)) == {
         "loop_order": ["r1", "z", "t"],
         "repeats": {"r1": {"count": 2, "interval_s": 0.0}},
         "store_metadata": True,
+        "arm_once": False,
     }
     assert {"plan_problems", "loopOrderEditor"} <= set(panel.storingExceptions)
     assert not is_plan(vars(panel).get("mda_useq")) or "mda_useq" in panel.storingExceptions
+
+
+# ------------------------------------------------------------------ arm-once
+
+
+def test_the_arm_once_checkbox_sets_the_attribute_and_greys_out_z_settle(make_panel):
+    panel = make_panel()
+    assert panel.arm_once is False and panel.z_waitForSettle_checkbox.isEnabled()
+    panel.armOnceCheckbox.setChecked(True)
+    panel.flushMDAEventsUpdate()
+    assert panel.arm_once is True
+    assert not panel.z_waitForSettle_checkbox.isEnabled()
+    assert panel.plan_problems == []          # interval 0: fine
+    panel.armOnceCheckbox.setChecked(False)
+    assert panel.z_waitForSettle_checkbox.isEnabled()
+
+
+def test_arm_once_with_a_time_interval_is_reported_and_blocks_acquiring(make_panel):
+    panel = make_panel(time_interval_s=1, arm_once=True)
+    assert panel.armOnceCheckbox.isChecked()
+    panel.get_MDA_events_from_GUI()
+    assert any("Arm camera once" in p for p in panel.plan_problems)
+    assert "Arm camera once" in panel.planProblemLabel.text()
+    assert panel._planProblems()
+    panel.armOnceCheckbox.setChecked(False)
+    panel.flushMDAEventsUpdate()
+    assert not any("Arm camera once" in p for p in panel.plan_problems)
+
+
+def test_the_gui_acquire_passes_arm_once_to_start_mda(make_panel, monkeypatch):
+    import glados_pycromanager.Core.MDAGlados as mda_mod
+
+    calls = []
+    monkeypatch.setattr(mda_mod, "start_mda", lambda *a, **k: calls.append(k))
+    panel = make_panel(arm_once=True)
+    monkeypatch.setattr(panel, "_applyFocusDevice", lambda: None)
+    panel.MDA_acq_from_GUI()
+    assert calls and calls[0]["arm_once"] is True
