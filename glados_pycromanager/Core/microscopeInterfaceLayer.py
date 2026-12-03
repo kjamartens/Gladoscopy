@@ -1384,6 +1384,42 @@ class MicroscopeInterfaceLayer:
             )
 
     @_hardware_locked
+    def start_sequence_acquisition(self, n_images: int, interval_ms: float = 0,
+                                   stop_on_overflow: bool = True) -> None:
+        """Start a finite sequence acquisition of `n_images` into the circular buffer.
+
+        The camera stays armed until it has delivered `n_images` frames (or is
+        stopped); with an external trigger, each trigger yields one frame. This is
+        the arm-once primitive (`Core/arm_once.py`): one call for a whole MDA.
+        """
+        if self._mi in (MicroscopeInstance.PYCROMANAGER_JAVA, MicroscopeInstance.PYCROMANAGER_PYTHON):
+            self.core.start_sequence_acquisition(int(n_images), float(interval_ms), bool(stop_on_overflow))
+        elif self._mi == MicroscopeInstance.MMCORE_PLUS:
+            self.core.startSequenceAcquisition(int(n_images), float(interval_ms), bool(stop_on_overflow))
+        else:
+            raise ValueError("Unsupported microscope interface type for start_sequence_acquisition.")
+
+    @_hardware_locked
+    def get_bytes_per_pixel(self) -> int:
+        """Bytes per pixel of the current camera."""
+        if self._mi in (MicroscopeInstance.PYCROMANAGER_JAVA, MicroscopeInstance.PYCROMANAGER_PYTHON):
+            return int(self.core.get_bytes_per_pixel())
+        elif self._mi == MicroscopeInstance.MMCORE_PLUS:
+            return int(self.core.getBytesPerPixel())
+        else:
+            raise ValueError("Unsupported microscope interface type for get_bytes_per_pixel.")
+
+    @_hardware_locked
+    def get_number_of_camera_channels(self) -> int:
+        """Number of camera channels (more than 1 for a multi-camera setup)."""
+        if self._mi in (MicroscopeInstance.PYCROMANAGER_JAVA, MicroscopeInstance.PYCROMANAGER_PYTHON):
+            return int(self.core.get_number_of_camera_channels())
+        elif self._mi == MicroscopeInstance.MMCORE_PLUS:
+            return int(self.core.getNumberOfCameraChannels())
+        else:
+            raise ValueError("Unsupported microscope interface type for get_number_of_camera_channels.")
+
+    @_hardware_locked
     def stop_sequence_acquisition(self) -> None:
         """
         Stop the sequence acquisition of images.

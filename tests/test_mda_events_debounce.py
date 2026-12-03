@@ -194,7 +194,7 @@ def test_the_timers_are_not_persisted(qapp):
 def test_no_signal_calls_the_rebuild_directly(mda_mod):
     source = inspect.getsource(mda_mod)
     assert not re.search(r"\.connect\(lambda: self(\.parent)?\.get_MDA_events_from_GUI\(\)\)", source)
-    assert len(re.findall(r"\.connect\(lambda: self(\.parent)?\.scheduleMDAEventsUpdate\(\)\)", source)) == 19
+    assert len(re.findall(r"\.connect\(lambda: self(\.parent)?\.scheduleMDAEventsUpdate\(\)\)", source)) == 20
 
 
 def test_every_debounced_line_edit_flushes_on_editing_finished(mda_mod):

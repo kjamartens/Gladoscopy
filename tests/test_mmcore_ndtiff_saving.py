@@ -147,12 +147,17 @@ def test_frame_ready_archives_before_handing_to_the_ring():
 
 def test_the_worker_finishes_the_archive_after_the_ring_and_gives_run_mda_no_output():
     source = inspect.getsource(napariGlados)
+    # The setup / teardown live in the two pipeline helpers the arm-once path shares.
     disconnect = source.index("frameReady.disconnect(connected_callback)")
-    assert source.index("self._stop_frame_ring_consumer()", disconnect) < source.index(
-        "self._finish_ndtiff_store()", disconnect)
+    assert source.index("self._end_glados_frame_pipeline(output_path)", disconnect) < source.index(
+        "sequenceStarted.disconnect", disconnect)
+    end = inspect.getsource(napariGlados.napariHandler._end_glados_frame_pipeline)
+    assert end.index("self._stop_frame_ring_consumer()") < end.index("self._finish_ndtiff_store()")
     assert "output=str(output_path) if output_path and not ndtiff_output else None" in source
-    assert source.index("self._open_ndtiff_store(output_path)") < source.index(
+    assert source.index("self._begin_glados_frame_pipeline(output_path, ndtiff_output)") < source.index(
         "run_mda(\n                            mda_sequence_useq")
+    begin = inspect.getsource(napariGlados.napariHandler._begin_glados_frame_pipeline)
+    assert "self._open_ndtiff_store(output_path)" in begin
 
 
 # ------------------------------------------------------------ end to end

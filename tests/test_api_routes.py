@@ -400,3 +400,40 @@ def test_last_frame_addresses_a_repeat_axis(api):
     read = {k: v for k, v in FakeNDTiffDataset.reads[-1].items() if v is not None}
     assert read == {"r1": 1, "time": 0}
 
+
+
+# ------------------------------------------------------------- arm-once MDAs
+
+
+def test_mda_arm_once_is_passed_through(api, started):
+    client, *_ = api
+    r = client.post("/api/v1/mda", json={
+        "sequence": _ZT, "repeats": {"r1": {"count": 5}}, "loop_order": ["r1", "z", "t"],
+        "arm_once": True, "trigger_timeout_s": 12.5})
+    assert r.status_code == 200, r.text
+    assert r.json()["arm_once"] is True
+    (_args, kwargs), = started
+    assert kwargs["arm_once"] is True and kwargs["trigger_timeout_s"] == 12.5
+
+
+def test_mda_without_arm_once_defaults_off(api, started):
+    client, *_ = api
+    assert client.post("/api/v1/mda", json={"sequence": _ZT}).status_code == 200
+    (_args, kwargs), = started
+    assert kwargs["arm_once"] is False and kwargs["trigger_timeout_s"] is None
+
+
+@pytest.mark.parametrize("body", [
+    {"sequence": {**_ZT, "time_plan": {"interval": 0.5, "loops": 4}}},
+    {"repeats": {"r1": {"count": 2, "interval_s": 1}}, "loop_order": ["r1", "z", "t"]},
+])
+def test_mda_arm_once_refuses_intervals(api, started, body):
+    client, *_ = api
+    r = client.post("/api/v1/mda", json={"sequence": _ZT, **body, "arm_once": True})
+    assert r.status_code == 400 and "Arm camera once" in r.json()["detail"], r.text
+    assert started == []
+
+
+def test_capabilities_list_arm_once(api):
+    client, *_ = api
+    assert "mda.arm_once" in client.get("/api/v1/capabilities").json()["acquisition"]

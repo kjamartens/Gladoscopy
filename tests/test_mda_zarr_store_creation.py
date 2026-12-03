@@ -57,16 +57,14 @@ def test_camera_dtype_falls_back_to_uint16_without_a_core(tmp_appdata):
 
 
 def test_camera_dtype_reads_bytes_per_pixel(tmp_appdata):
-    class _Core:
+    # Through MIL, not core.getBytesPerPixel(): the pycromanager backends' cores are
+    # snake_case, so the raw call always fell back to uint16 there.
+    class _MIL:
         def __init__(self, n):
             self._n = n
 
-        def getBytesPerPixel(self):
+        def get_bytes_per_pixel(self):
             return self._n
-
-    class _MIL:
-        def __init__(self, n):
-            self.core = _Core(n)
 
     shared_data = Shared_data()
 

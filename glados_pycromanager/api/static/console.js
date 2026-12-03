@@ -499,6 +499,7 @@ on("mdaStart", () => act("mdaOut", async () => {
   const body = { sequence: mdaSequence(), layer_name: $("mdaLayer").value || null, exposure_ms: num("mdaExp") };
   if ($("mdaFolder").value) body.save = { folder: $("mdaFolder").value, name: $("mdaName").value || "api_test" };
   body.store_metadata = $("mdaStoreMeta").checked;
+  if ($("mdaArmOnce").checked) body.arm_once = true;
   const repeats = mdaRepeats();
   if (Object.keys(repeats).length) { body.repeats = repeats; body.loop_order = mdaLoopOrder(); }
   const r = await g.post("/mda", body);

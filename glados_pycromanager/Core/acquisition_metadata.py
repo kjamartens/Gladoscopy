@@ -189,6 +189,16 @@ def build_summary(shared_data, *, plan=None, dataset_path=None) -> dict:
         "plan": plan_to_dict(plan) if plan is not None else None,
         "frames_expected": plan_event_count(plan) if plan is not None else None,
     }
+    if getattr(shared_data, "_mdaArmOnce", False):
+        # One camera sequence for the whole plan (Core/arm_once.py): frame i is event i.
+        summary["arm_once"] = True
+        try:
+            from glados_pycromanager.Core.arm_once import ArmOnceSchedule
+            from glados_pycromanager.Core.mda_plan import plan_events
+            schedule = ArmOnceSchedule.from_events(plan_events(plan))
+            summary["arm_once_blocks"] = [[b.start, b.end] for b in schedule.blocks]
+        except Exception:  # noqa: BLE001 -- the summary must never fail the MDA
+            pass
     save_loc = getattr(shared_data, "_mdaModeSaveLoc", None)
     if save_loc:
         summary["save_folder"], summary["save_name"] = (list(save_loc) + ["", ""])[:2]

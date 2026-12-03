@@ -125,6 +125,78 @@ def _build_z_settle_skipping_mda_engine_class():
     return ZSettleSkippingMDAEngine
 
 
+_ARM_ONCE_EVENT_CLASS = None
+
+
+def _arm_once_event_class():
+    """`SequencedEvent` subclass carrying a whole arm-once run (`Core/arm_once.py`).
+
+    No ``*_sequence`` field is set: nothing is hardware-sequenced, the engine applies
+    each block's state between frames itself. Built lazily (pymmcore_plus import) and
+    once, so every engine class built in a session recognises the same class.
+    """
+    global _ARM_ONCE_EVENT_CLASS
+    if _ARM_ONCE_EVENT_CLASS is None:
+        from pymmcore_plus.core._sequencing import SequencedEvent
+
+        class ArmOnceEvent(SequencedEvent):
+            """Every event of an MDA, acquired as one camera sequence."""
+
+        _ARM_ONCE_EVENT_CLASS = ArmOnceEvent
+    return _ARM_ONCE_EVENT_CLASS
+
+
+def make_arm_once_event(events, cls=None):
+    """One `ArmOnceEvent` holding `events`; its own fields are the first event's."""
+    cls = cls or _arm_once_event_class()
+    events = tuple(events)
+    if not events:
+        raise ValueError('an arm-once MDA needs at least one event')
+    first = events[0]
+    return cls(events=events, index=dict(first.index), channel=first.channel,
+               exposure=first.exposure, x_pos=first.x_pos, y_pos=first.y_pos,
+               z_pos=first.z_pos, pos_name=first.pos_name, properties=first.properties,
+               min_start_time=None, reset_event_timer=False)
+
+
+class _MMCoreArmOnceHardware:
+    """`Core.arm_once.ArmOnceHardware` on a `CMMCorePlus`, through the engine's own
+    setters (so the engine's XY/config caches and per-position Z correction apply)."""
+
+    def __init__(self, engine):
+        self.engine = engine
+        self.core = engine.mmcore
+
+    def start(self, n_frames):
+        self.core.startSequenceAcquisition(int(n_frames), 0, True)
+
+    def remaining(self):
+        return self.core.getRemainingImageCount()
+
+    def pop(self):
+        return self.core.popNextImageAndMD()
+
+    def is_running(self):
+        return self.core.isSequenceRunning()
+
+    def stop(self):
+        self.core.stopSequenceAcquisition()
+
+    def apply_transition(self, prev, nxt):
+        from glados_pycromanager.Core.arm_once import changed_fields
+        changed = changed_fields(prev.state, nxt.state)
+        event = nxt.event
+        # Z first: on a z-stack it is the move the next block waits on.
+        if 'z_pos' in changed and event.z_pos is not None:
+            self.engine._set_event_z(event)
+        if changed & {'x_pos', 'y_pos'}:
+            self.engine._set_event_xy_position(event)
+        if 'channel' in changed:
+            self.engine._set_event_channel(event)
+        if 'properties' in changed and event.properties:
+            self.engine._set_event_properties(event.properties)
+
+
 def _build_armed_publishing_mda_engine_class(base):
     """Subclass `base` (an `MDAEngine`) so it publishes ``mda.armed`` (api/mda_armed.py).
 
@@ -137,13 +209,71 @@ def _build_armed_publishing_mda_engine_class(base):
     `shared_data` is read off the engine so a re-registered engine need not be
     rebuilt; with None (or the API off) the hooks do nothing.
     """
+    arm_once_event_cls = _arm_once_event_class()
+
     class ArmedPublishingMDAEngine(base):
         glados_shared_data = None
         _glados_armed_published = False
+        #: This run acquires as one camera sequence (Core/arm_once.py); read at setup_sequence.
+        _glados_arm_once = False
 
         def setup_sequence(self, sequence):
+            from glados_pycromanager.Core import arm_once
             self._glados_armed_published = False
+            self._glados_arm_once = arm_once.requested(self.glados_shared_data)
             return super().setup_sequence(sequence)
+
+        def setup_event(self, event):
+            if isinstance(event, arm_once_event_cls):
+                # The first block's state (Z, XY, channel, exposure, properties), and one
+                # wait before arming: the trigger source waits for mda.armed.
+                self.setup_single_event(event.events[0])
+                self.mmcore.waitForSystem()
+                return
+            super().setup_event(event)
+
+        def exec_event(self, event):
+            if isinstance(event, arm_once_event_cls):
+                return self._glados_exec_arm_once(event)
+            return super().exec_event(event)
+
+        def _glados_exec_arm_once(self, event):
+            """One camera sequence for every frame; yields pymmcore-plus payloads, so
+            frameReady, the sinks and Glados' own frame pipeline see ordinary frames."""
+            from glados_pycromanager.Core import arm_once
+            sd = self.glados_shared_data
+            core = self.mmcore
+            n_channels = core.getNumberOfCameraChannels()
+            if n_channels != 1:
+                logging.error('Arm camera once supports one camera (this setup has %d camera '
+                              'channels); nothing was acquired', n_channels)
+                for _ in event.events:
+                    yield None
+                return
+            from time import perf_counter
+            t0 = event.metadata.get("runner_t0")
+            t0_ms = (perf_counter() - t0) * 1000 if t0 else 0.0
+            schedule = arm_once.ArmOnceSchedule.from_events(event.events)
+            stats = arm_once.ArmOnceStats()
+            if sd is not None:
+                sd._mdaArmOnceStats = stats
+            frames = arm_once.run_arm_once(
+                schedule, _MMCoreArmOnceHardware(self),
+                trigger_timeout_s=arm_once.trigger_timeout_s(sd),
+                cancelled=arm_once.cancel_requested(sd),
+                on_started=lambda: self.post_sequence_started(event), stats=stats)
+            try:
+                item = next(frames)
+                while True:
+                    if item is None:
+                        signal = yield None
+                    else:
+                        signal = yield self._create_seqimg_payload_from_popped(
+                            item.image, item.metadata, event=item.event, channel=0,
+                            event_t0=t0_ms, remaining=item.remaining)
+                    item = frames.send(signal)
+            except StopIteration:
+                return
 
         def _glados_publish_armed(self):
             if self._glados_armed_published:
@@ -165,6 +295,10 @@ def _build_armed_publishing_mda_engine_class(base):
             yield from super().exec_single_event(event)
 
         def event_iterator(self, events):
+            if self._glados_arm_once:
+                # The whole plan as one event: one camera sequence, never disarmed.
+                yield make_arm_once_event(events, arm_once_event_cls)
+                return
             if not self.use_hardware_sequencing:
                 yield from events
                 return
