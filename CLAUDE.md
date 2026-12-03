@@ -606,6 +606,37 @@ Tests: `test_mda_plan.py`, `test_mda_plan_dimensions.py`, `test_mda_loop_order_u
 `SimpleNamespace` need `_begin_metadata_recording` on it (`_planProblems` is read with
 `getattr`).
 
+### NDTiff as a Fiji hyperstack (2026-12-03) — `Core/fiji_hyperstack.py`
+
+Port of SIMController's `+gladosacq/fiji_hyperstack.m` (MATLAB reads, skips and undoes the
+same format: **do not change it**). Fiji ignores `NDTiff.index`; this appends to each `.tif`
+an ImageJ description, two RATIONALs and a new IFD chain (copies of the original IFDs, same
+pixel/metadata offsets) in ImageJ order, then repoints header bytes 4-7. Pixels, metadata
+and the index stay byte-identical (ndtiff readers ignore bytes 4-7).
+- **Axis mapping is by nesting, not name**: most changes between consecutive index entries
+  = c, then z, then t (`r1 > z > time` -> c=time, z=z, t=r1). Channel names map by first
+  appearance. 1 axis, >3 axes or an incomplete grid -> skipped and logged.
+- **Never write `images=`** (ImageJ then assumes contiguous images). The description carries
+  `ndtiff_axes`, `ndtiff_ifd0`, `ndtiff_length`, `ndtiff_writer=Gladoscopy <ver> (<commit>)`;
+  `undo_dataset` restores bytes 4-7 and truncates, byte-exact. A re-run undoes first, so it
+  is idempotent. `spacing=` only when ImageJ's slice axis is `z`.
+- Frames are ordered by coordinate. If that runs backwards in the file (snake loop), File >
+  Open stops at the first backwards IFD; `order` is then `"index (virtual stack)"`.
+- Multi-file datasets: each file is patched for its own images if they are whole stacks or
+  whole planes, else that file is skipped.
+- **When:** `napariHandler._apply_fiji_hyperstack` runs after `_finish_ndtiff_store`
+  (MMCORE_PLUS, ndtiff format only) or after `_run_pycromanager_mda` returns (pycromanager,
+  `acq.get_dataset().path`), and **before** `_finish_metadata_recording` (it adds
+  `fiji_hyperstack` to the summary) and before `mdaacqdonefunction()` (= `mda.finished`,
+  which MATLAB checks immediately). Never raises. Setting: `MDAConfig.fiji_hyperstack`
+  (checkbox, default on). Result: `shared_data.mdaFijiHyperstack` (reset in
+  `_reset_mda_cancel_state`), `mda.finished`'s `fiji_hyperstack`, capability `mda.fiji_hyperstack`.
+- Verified in headless Fiji 1.54p (`fiji-windows-x64.exe --headless -batch`; it prints
+  nothing, so have the macro `File.append` to a file). Not run through a live MDA in the app;
+  Java backend untested (does AcqEngJ release the files before `await_completion` returns?).
+Tests: `tests/test_fiji_hyperstack.py` (writes real NDTiff via `ndstorage`; multi-file splits
+by monkeypatching `SingleNDTiffWriter.has_space_to_write`).
+
 ### Acquisition storage and scratch directories
 
 Two backends, two data shapes. The pycromanager backends append an NDTiff `Dataset`

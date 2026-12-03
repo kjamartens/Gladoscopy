@@ -143,7 +143,8 @@ class Hooks:
             logger.debug("Could not resolve the finished MDA's path", exc_info=True)
         metadata_path = (getattr(sd, "mdaMetadataPaths", None) or {}).get("metadata")
         publish(sd, "mda", "finished", success=bool(success) and not cancelled,
-                cancelled=cancelled, path=path, metadata_path=metadata_path)
+                cancelled=cancelled, path=path, metadata_path=metadata_path,
+                fiji_hyperstack=getattr(sd, "mdaFijiHyperstack", None))
 
     def _on_acq_mode(self, mode, on):
         publish(self.shared_data, "acq", "mode_changed", mode=mode, on=bool(on))

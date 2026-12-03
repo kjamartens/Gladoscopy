@@ -58,6 +58,29 @@ Glados shows a warning under the table, and does not start the acquisition, whil
 one of these rules. With PyMMCorePlus, a plan with repeats cannot be saved as OME-TIFF or OME-Zarr
 (pymmcore-plus would write it as one flat stack); use NDTiff.
 
+## Opening an NDTiff acquisition in Fiji
+
+Fiji does not read `NDTiff.index`, so it used to open an NDTiff dataset as one flat stack in
+acquisition order. After every MDA saved as NDTiff, Glados now also makes each `.tif` an ImageJ
+hyperstack, so **File > Open** (or drag and drop) shows the axes as sliders:
+
+- the fastest-changing axis becomes ImageJ's *channels*, the next one *slices*, the slowest
+  *frames*. For `r1 > z > time` that is channels = time, slices = z, frames = r1;
+- the pixel size and the Z step are set, in microns.
+
+The pixels, the per-frame metadata and `NDTiff.index` are not changed, so Python and MATLAB NDTiff
+readers see the same data. Glados only appends to each `.tif`, and the change can be undone
+exactly (`glados_pycromanager.Core.fiji_hyperstack.undo_dataset(folder)`).
+
+The dataset is left as it is (and the log says why) when only one axis varies (it already is a
+plain stack), when more than three vary, or when frames are missing (a cancelled run). When the
+frames are not stored in axis order, for example a Z loop that alternates direction, File > Open
+stops after the first reversed frame; use **File > Import > TIFF Virtual Stack** instead. The
+outcome is recorded as `fiji_hyperstack` in `<name>_metadata.json` (`order` is `"file"`, or
+`"index (virtual stack)"` when the virtual stack is needed).
+
+To turn it off, uncheck *Make NDTiff datasets open in Fiji as a hyperstack* in Advanced settings.
+
 ## Store metadata
 
 With **Store metadata** checked (the default), a saved acquisition gets two extra files in its

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="250" viewBox="0 0 900 250" font-family="Segoe UI, Arial, sans-serif">
+<rect width="900" height="250" fill="#ffffff"/>
+<text x="20" y="30" font-size="18" font-weight="bold" fill="#1a202c">Acquisition worker, end of an MDA (both backends)</text>
+<g font-size="13" text-anchor="middle">
+<rect x="20" y="60" width="160" height="60" rx="6" fill="#ebf8ff" stroke="#2b6cb0"/><text x="100" y="85">_finish_ndtiff_store</text><text x="100" y="103">or engine finished</text>
+<rect x="215" y="60" width="160" height="60" rx="6" fill="#c6f6d5" stroke="#2f855a" stroke-width="2"/><text x="295" y="85">_apply_fiji_hyperstack</text><text x="295" y="103">(new)</text>
+<rect x="410" y="60" width="180" height="60" rx="6" fill="#ebf8ff" stroke="#2b6cb0"/><text x="500" y="85">_finish_metadata_recording</text><text x="500" y="103">fiji_hyperstack in json</text>
+<rect x="625" y="60" width="255" height="60" rx="6" fill="#ebf8ff" stroke="#2b6cb0"/><text x="752" y="85">mdaacqdonefunction()</text><text x="752" y="103">mda_acq_done_signal -> mda.finished</text>
+</g>
+<g stroke="#4a5568" stroke-width="2"><line x1="180" y1="90" x2="208" y2="90"/><line x1="375" y1="90" x2="403" y2="90"/><line x1="590" y1="90" x2="618" y2="90"/></g>
+<g fill="#4a5568"><polygon points="214,90 205,85 205,95"/><polygon points="409,90 400,85 400,95"/><polygon points="624,90 615,85 615,95"/></g>
+<text x="880" y="150" font-size="13" text-anchor="end" fill="#b7791f">MATLAB checks the .tif right after mda.finished and skips</text>
+<text x="880" y="168" font-size="13" text-anchor="end" fill="#b7791f">a file already patched, so the patch must land first</text>
+<text x="20" y="210" font-size="14" fill="#4a5568">Files closed first: the MMCORE_PLUS writer is drained and finished; pycromanager's Acquisition context has exited.</text>
+<text x="20" y="232" font-size="14" fill="#4a5568">Never raises: a failure is logged and recorded as status "failed: ...", the run still reports done.</text>
+</svg>

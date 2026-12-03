@@ -12,6 +12,11 @@ Changes since May 2026. Design notes and per-step decisions from this period are
 
 ### Added
 
+- **NDTiff acquisitions open in Fiji as hyperstacks**: after an MDA saved as NDTiff, Glados
+  makes each `.tif` an ImageJ hyperstack (axes as sliders, pixel size and Z step set), without
+  changing the pixels, the metadata or `NDTiff.index`, and reversibly. On by default; see
+  *User guide → Multi-D acquisition → Opening an NDTiff acquisition in Fiji*. API capability
+  `mda.fiji_hyperstack`; `mda.finished` carries the outcome.
 - **Repeat loops in Multi-D acquisition**: the order dropdown is now a **Loop order** table in
   which you can add any number of counted repeats and place them anywhere among the dimensions,
   for example "the z-stack 10 times at each position, the tour of positions 3 times". Each repeat
