@@ -26,6 +26,7 @@ it is unit-testable headlessly against fakes -- same posture as `frame_ring.py` 
 `frame_writer.py`.
 """
 
+import math
 import logging
 from dataclasses import dataclass, field
 from typing import Any, Sequence
@@ -176,12 +177,43 @@ def create_layer(viewer, spec: LayerSpec, scale=None, seed_data=None):
         # anything else falls back to stock Image behaviour (see fast_image_layer).
         from glados_pycromanager.GUI.fast_image_layer import add_fast_image
         data = seed_data if seed_data is not None else _default_seed('image')
-        return add_fast_image(viewer, data, **kwargs)
+        layer = add_fast_image(viewer, data, **kwargs)
+        set_continuous_auto_contrast(viewer, layer)
+        return layer
     factory = getattr(viewer, LAYER_FACTORIES[spec.type])
     if spec.type in _NEEDS_SEED_DATA:
         data = seed_data if seed_data is not None else _default_seed(spec.type)
         return factory(data, **kwargs)
     return factory(**kwargs)
+
+
+def set_continuous_auto_contrast(viewer, layer):
+    """Put `layer` in napari's 'continuous' auto-contrast mode, button included.
+
+    The mode itself is the layer's `_keep_auto_contrast` flag. napari's
+    "continuous" button (`AutoScaleButtons`) is built unchecked when the layer is
+    added and never reads that flag, so setting only the flag shows the wrong
+    state, and "once" (which just unchecks the button) could then never turn it
+    off again. So the button is checked too, when the layer's controls exist;
+    its `toggled` signal is what sets the flag in that case.
+    """
+    layer._keep_auto_contrast = True  # type:ignore
+    try:
+        controls = viewer.window._qt_viewer.controls.widgets.get(layer)
+    except AttributeError:
+        return  # no Qt window (bare ViewerModel / stub viewer in tests)
+    if controls is None:
+        return
+    try:
+        from napari._qt.layer_controls.widgets.qt_contrast_limits import AutoScaleButtons
+    except ImportError:
+        logging.debug('napari AutoScaleButtons not found; continuous auto-contrast '
+                      'set on the layer only')
+        return
+    for buttons in controls.findChildren(AutoScaleButtons):
+        auto_btn = getattr(buttons, '_auto_btn', None)
+        if auto_btn is not None:
+            auto_btn.setChecked(True)
 
 
 def _default_seed(layer_type):
@@ -234,6 +266,10 @@ def compute_placement_offset(base_layer, target_layer, placement,
         desired_min = float(base[1][axis]) + span * gap_fraction
         current_min = float(target[0][axis])
     except (IndexError, TypeError, ValueError):
+        return None
+    # An empty Points/Shapes layer's extent is NaN. Translating by it would set a NaN
+    # translate, which hides the layer for good (its extent stays NaN after that).
+    if not (math.isfinite(desired_min) and math.isfinite(current_min)):
         return None
 
     #`or []` would be ambiguous here: napari hands back an ndarray, whose truth
@@ -343,19 +379,24 @@ class NapariLayerGroup:
             return False
 
         moved = False
+        pending = False
         for spec, layer in zip(self.specs, self.layers):
             if spec.placement == 'overlay' or layer is base:
                 continue
             translate = compute_placement_offset(base, layer, spec.placement,
                                                  self.gap_fraction)
             if translate is None:
+                # Not placeable yet (an empty points layer): try again next call
+                # instead of recording this extent as placed.
+                pending = True
                 continue
             try:
                 layer.translate = translate
                 moved = True
             except (AttributeError, ValueError) as exc:
                 logging.debug('Could not place layer %r: %s', spec.name, exc)
-        self._placed_extent = marker
+        if not pending:
+            self._placed_extent = marker
         return moved
 
     def remove_all(self, viewer):

@@ -12,7 +12,7 @@ import logging
 # from shapely import Polygon, affinity
 
 import numpy as np
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import convolve1d, gaussian_filter
 from skimage.feature.peak import peak_local_max
 
 import glados_pycromanager.GUI.utils as utils
@@ -29,7 +29,7 @@ def __function_metadata__():
                 {"name": "ROIradius", "description": "ROIradius", "default": 3, "type": int}
             ],
             "optional_kwargs": [
-                {"name": "stdmult", "description": "stdmult", "default": 2, "type": int}
+                {"name": "stdmult", "description": "stdmult", "default": 2.0, "type": float}
             ],
             "help_string": "phasor-based SMLM.",
             "display_name": "pSMLM version",
@@ -71,6 +71,39 @@ def getLocalPeaks(DoGFilteredImage, ROIradius, stdmult = 2):
     MinValueLocalMax = np.std(DoGFilteredImage)*stdmult
     localpeaks = peak_local_max(DoGFilteredImage,min_distance=ROIradius,threshold_abs = MinValueLocalMax,exclude_border=ROIradius*2,num_peaks=500)
     return localpeaks
+
+#: B-spline (order 3, scale 2) a-trous wavelet kernels, as in ThunderSTORM's default
+#: "Wavelet filter (B-Spline)": level 1, and level 2 with one zero between taps.
+_BSPLINE_K1 = np.array([1, 4, 6, 4, 1], dtype=float) / 16.0
+_BSPLINE_K2 = np.array([1, 0, 4, 0, 6, 0, 4, 0, 1], dtype=float) / 16.0
+
+
+def bsplineWaveletPlanes(im):
+    """Return the first two wavelet planes (F1 = im - V1, F2 = V1 - V2).
+
+    F2 is a band-pass that keeps spot-sized structure and drops a slowly varying
+    background, so detection on it does not depend on where in the field a spot is.
+    F1 is (mostly) pixel noise; its std sets the threshold.
+    """
+    im = np.asarray(im, dtype=float)
+    v1 = convolve1d(convolve1d(im, _BSPLINE_K1, axis=0, mode='reflect'),
+                    _BSPLINE_K1, axis=1, mode='reflect')
+    v2 = convolve1d(convolve1d(v1, _BSPLINE_K2, axis=0, mode='reflect'),
+                    _BSPLINE_K2, axis=1, mode='reflect')
+    return im - v1, v1 - v2
+
+
+def getLocalPeaks_bspline(im, ROIradius, stdmult = 1.25):
+    """Local maxima of wavelet plane F2 above stdmult * std(F1) (ThunderSTORM-style)."""
+    f1, f2 = bsplineWaveletPlanes(im)
+    threshold = np.std(f1) * float(stdmult)
+    if threshold <= 0:
+        #A constant frame: no noise, nothing to find (and peak_local_max would
+        #otherwise report every pixel of a flat F2).
+        return np.empty((0, 2), dtype=int)
+    return peak_local_max(f2, min_distance=ROIradius, threshold_abs=threshold,
+                          exclude_border=ROIradius*2, num_peaks=500)
+
 
 def getLocalPeaks_rawIm(im, ROIradius, stdmult = 2):
     MinValueLocalMax = np.std(im)*stdmult
@@ -178,7 +211,7 @@ class pSMLM:
         import pandas as pd  # deferred: not needed until a frame is analysed
         # logging.info(f'Starting Updating pSMLM running at time: {time.time()}')
         self.dummyValue = np.random.randint(0, 101)
-        locPeaks = getLocalPeaks_rawIm(image, int(kwargs['ROIradius']),stdmult=int(kwargs['stdmult']))
+        locPeaks = getLocalPeaks_rawIm(image, int(kwargs['ROIradius']),stdmult=float(kwargs['stdmult']))
         logging.debug("pSMLM: image min/max/mean=%.1f/%.1f/%.1f, peaks found=%d (ROIradius=%s, stdmult=%s)",
                      image.min(), image.max(), image.mean(), len(locPeaks),
                      kwargs['ROIradius'], kwargs['stdmult'])

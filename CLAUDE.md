@@ -1286,7 +1286,16 @@ area event-filters both and calls `updateGeometry()` -- without it the layout's
 cached hint went stale on a method switch or when the dock stylesheet landed. One
 toggle button (Activate / highlighted `ROLE_ACTIVE` Deactivate, polled every
 `RT_ACTIVE_POLL_MS` because closing the node's layer ends it elsewhere), Reset
-(deactivate, then re-activate on a 0 ms timer) and Restore defaults. **Each method runs independently**:
+(deactivate, then re-activate on a 0 ms timer; `reset(function)`), Restore defaults and Help
+(`GUI/node_help.py`'s `NodeHelpDialog`: `<Module>.<Function>.md` or `<Module>.md` next to the
+node's `.py`, rendered with `QTextBrowser.setMarkdown`, else an About page from the metadata;
+`AutonomousMicroscopy/*/*.md` is package-data. Qt's Markdown import sets `code` spans in a
+point-sized fixed font that dwarfs the dock stylesheet's pixel-sized text, so
+`_match_code_font_size` re-fonts them). **Conditional kwargs** (`choices` -> dropdown,
+`visible_if` (a dict = AND, a list of dicts = OR), `restart_on_change`): rules in `autonomous/kwarg_conditions.py`, widgets via
+`utils.applyKwargVisibility`/`wireKwargVisibility`; full description in
+`docs/developer/rt-analysis-parameters.md` §5. A `restart_on_change` edit of a running method
+queues `reset(function)` on `_restartTimer` (`RT_RESTART_DEBOUNCE_MS`). **Each method runs independently**:
 `_runs` maps `Module.Function` to its thread and its *own copy* of the settings,
 and the buttons act on the method selected in the dropdown. Never hand the panel's
 `currentData` itself to a thread: the node re-reads its class from
@@ -1392,14 +1401,31 @@ the benchmark's sweep before changing any. Since then the live default deviates 
 in two FRC-only ways: Gaussian curve smoothing (`frc_smoothing='websmlm'` restores 1-2-1) and
 blink merging (`frc_merge_nm=10`, chains of consecutive-frame locs -> mean position, reusing
 the NeNA NN search; 0 disables; open chains wait for `finalize()`) — on the test file FRC
-goes 24.4 (webSMLM) -> 23.1 (smoothing) -> ~30 nm (merging). **RT node:**
-`Real_Time_Analysis/pSMLM_live_precision.py` subclasses `pSMLM_live` and adds a text-overlay
+goes 24.4 (webSMLM) -> 23.1 (smoothing) -> ~30 nm (merging). The NeNA histogram range
+(webSMLM: max(20, 4·p25)) is **capped at `r_max`** (150 nm, the only distances stored;
+`nena_range_capped`): sparse data whose p25 lies beyond r_max used to raise "25th-percentile
+NN distance exceeds r_max", which also lost the FRC readout (2026-12-11,
+`tests/test_nena_frc_live.py`). **RT node:** `Real_Time_Analysis/pSMLM_live.py` with
+`nenaFrc` on (`pSMLM_live_precision.py` was merged into it on 2026-12-11) adds a text-overlay
 layer (one constant point + napari `text`, so the count never changes) with NeNA, FRC and the
 stop flag `n_locs > 2.71/(M*3*pi)/NeNA_um^2*w*h`. `run()` only buffers locs (px -> nm via
 `PixelSize_um` metadata, since `core` is None in the child); every `updateEveryNFrames` a
 background thread in the subprocess updates the estimator — which is why the numba kernels
 in `nena_frc_live.py` are `nogil=True`. Frame numbers prefer MM's `ImageNumber` (counts camera
-frames) over `Axes['time']`; a backwards jump restarts the estimator. numba/pyfftw/finufft/pyarrow/scikit-learn were
+frames) over `Axes['time']`; a backwards jump is renumbered and keeps accumulating, or restarts
+the estimator with `restartOnFrameReset`. **With `aimDrift` on, the main process feeds the
+estimator instead** (`_frc_from_aim`): the AIM thread queues each frame right after
+`tracker.add`, corrected by `drift_at` as it is then (`_frc_release` → `_queue_precision`;
+zero until a segment matched, counted in `_frc_raw` and shown as "first N frames raw").
+AIM must never hold NeNA/FRC back (user's call, 2026-12-11): the earlier wait for
+`committed_frame` showed "collecting (0/0 frames)" until AIM scored two segments, and frames
+released before the camera shape arrived were dropped. Now only a missing shape holds frames
+(`_frc_hold`, state `no frame size`). The estimator is additive, so the correction is never
+revised: simulated 600 nm drift gives FRC 28.8 nm (hold-until-final was 25.0, raw 69). The child's
+`run()` then feeds nothing but publishes the frame shape in `SMLMdebug`. Status goes to
+`aim_precision_status`/`_progress` (not snapshot attrs: the child's `precision_status`
+would overwrite it every frame); read both through `_status()`/`_progress()`. Simulated
+600 nm drift: FRC 69 → 25 nm, NeNA unchanged. numba/pyfftw/finufft/pyarrow/scikit-learn were
 installed into `.venv` for this but are **not** in `pyproject.toml`.
 
 **SMLM z focus lock (`Real_Time_Analysis/SMLM_ZFocusLock.py` + `Real_Time_Analysis/smlm_psf/`).**
@@ -1935,9 +1961,21 @@ forwards attribute access to its first layer as belt-and-braces, and
   dimensions, so `[0, offset]` works on 2-D and n-D alike. Both facts are pinned
   against real napari layers in `tests/test_layer_group.py`, not just fakes.
   `apply_placement()` no-ops when the base extent has not moved, so the re-offset
-  call in `updateVisualisation` is not per-frame work. Note `layer.translate` is an
+  call in `updateVisualisation` is not per-frame work. **An empty Points layer's extent
+  is NaN**: placing one used to set a NaN `translate` (layer never drawn, and recorded as
+  placed, so never retried; pSMLM live's debug text, 2026-12-11). `compute_placement_offset`
+  now returns None for a non-finite extent and `apply_placement` keeps retrying until
+  every layer is placed. Note `layer.translate` is an
   **ndarray**, so `getattr(l, 'translate', []) or []` raises "truth value of an
   array is ambiguous".
+- **RT image layers start in "continuous" auto-contrast** (`layer_group.set_continuous_auto_contrast`,
+  from `create_layer` and the legacy `imageOverlay_init`; adopted layers keep their mode).
+  It also **checks napari's button** (`AutoScaleButtons._auto_btn` in
+  `viewer.window._qt_viewer.controls.widgets[layer]`): napari builds it unchecked and never
+  reads `_keep_auto_contrast`, so a flag-only set shows "continuous" off and "once" (which
+  only unchecks the button) can't turn it off. The live, MDA (`_build_mda_layer`) and album /
+  `addToExistingOrNewLayer` sites use the same helper; set the mode through it, never the bare
+  flag (`test_contrast_throttle.py` pins it). Test: `test_layer_group.py`.
 - **Teardown is group-aware**: closing *any* one of a node's layers tears the node
   down and removes its siblings. `layer_removed_event_callback` and
   `RTAnalysisPanel.deactivate` go through `overlay.group`,
@@ -2054,8 +2092,17 @@ Tests: `tests/test_rt_history.py`, `tests/test_rt_replay_recording.py`,
 `tests/test_rt_replay_controller.py`.
 
 **`pSMLM_live` is the reference node for both features above**
-(`Real_Time_Analysis/pSMLM_live.py`): three layers - the frame its own `run()`
-analysed, its localizations, and an SR render placed `'right'`. **The SR panel is
+(`Real_Time_Analysis/pSMLM_live.py`, display name "pSMLM live"): the frame its own `run()`
+analysed, plus, per `restart_on_change` switch read once in `__init__`, its localizations
+(`showLocalizations`), an SR render placed `'right'` (`srRender`) and the NeNA/FRC text
+(`nenaFrc`, off by default; see the NeNA/FRC paragraph). It is also the reference node for
+conditional kwargs and has a help page, `pSMLM_live.md`. **Detection** is a `detection`
+dropdown, by default `pSMLM.getLocalPeaks_bspline` (2026-12-11):
+local maxima of B-spline wavelet plane F2 above `stdmult` (float, default 1.25) x
+std(F1), as ThunderSTORM does. The alternative "Raw threshold" is `getLocalPeaks_rawIm`
+(raw frame, median + `stdmultRaw`·std, also used by `pSMLM`/`pSMLM_image`), which finds nothing
+on the dark side of a vignetted field. The phasor fit still subtracts no background, so on a sloped
+background positions shift ~0.5 px toward the bright side. **The SR panel is
 refreshed on a `SR_REFRESH_INTERVAL_S` (0.5 s) timer, not per frame, and refreshed
 *in place***: at 256x256 the canvas is 26 MB (200x a camera frame), and the
 `_sr_version` guard alone never held during an acquisition because `_sr_version` is
@@ -2073,13 +2120,60 @@ coordinates - and the saving would be ~16 KB against a 26 MB push. Showing the
 *analysed* frame is the answer to "my localizations are always one frame behind",
 and costs no snapshot attribute because `visualise()` already receives that frame as
 its `image` argument (both producers pass on the frame they fed to `run()`). Its SR
-canvas accumulates in `visualise()`, not `run()`, because the canvas is the frame
+canvas lives in the main process, not `run()`, because the canvas is the frame
 upsampled 10x per axis - 25 MB at 256 sq., 100 MB at 512 sq., 400 MB at 1024 sq. -
 and a `run()`-built attribute would be snapshotted and shipped across the subprocess
-boundary *per frame*. The price is that the SR panel is cumulative and does not
-rewind while scrubbing, whereas the other two layers replay exactly; a set of
-already-stamped frame keys stops a revisited frame being counted twice. Tests:
-`tests/test_psmlm_live_node.py`.
+boundary *per frame*. **It is fed by `snapshot_received()`, not by `visualise()`
+(2026-12-11):** `visualise()` only sees the frames the visualisation drop gate lets
+through (~10 fps, and none while the GUI thread is busy), so the render used to hold
+a fraction of the localizations. The hook (below) queues every analysed frame's
+`SMLMlocs`/`SMLMframe` under `_sr_lock`; `visualise()` stamps the queue (vectorised
+`np.add.at`). A replayed frame queues nothing, so scrubbing cannot double-count, and
+the SR panel does not rewind while the other two layers replay exactly.
+`run()` publishes `SMLMframe` every frame (`_advance_frame`: ImageNumber > time axis >
+counter, renumbered to keep increasing). **Optional AIM drift correction** (`aimDrift`,
+under `srRender`, XY only): `Real_Time_Analysis/smlm_drift/aim.py`'s `LiveAIM`, adapted
+from Picasso's `picasso/aim.py` (MIT), run in `snapshot_received()`. Picasso's first round
+(search around the running drift, FFT-phase peak) with a **growing reference** (every matched
+segment joins it at its corrected positions: the live stand-in for round 2), pooled until
+`min_reference` (1000) locs, and optional **chance-level rejection** (best shift must beat
+the score map's median by `min_significance` Poisson sigma -- node kwarg `aimMinSigma`,
+default 0 = off since the user found 5 rejected real inSiliScope DNA-PAINT matches -- and
+always reach `min_matches` (10), else the drift is kept and the segment not added; the peak
+is fitted on map minus median, in a 5x5 window around the best bin (`_local_peak`), since
+over a large box every other bump pulls the phase fit toward the centre). Each search is
+centred on the drift **extrapolated** from the last two matched segments (`_velocity`), and
+the box is doubled (to `MAX_BOX`) while the best shift lies on its edge: searching around the
+last drift, a steady inSiliScope drift > the radius per segment ran 3.7 um behind. Defaults
+`aimIntersectNm` 50, `aimSearchRadiusNm` 500 (the user's; Picasso's are 20 / 60). Without
+the rejection, data with no repeatedly blinking sites made the drift a random walk (a user's
+run: 272-loc reference after a restart, +911 nm). **The trackers run on their own thread**
+(`_aim_worker`, fed by `_aim_queue` from `snapshot_received`; exits after
+`AIM_THREAD_IDLE_EXIT_S` idle, `end()` stops it; tests call `aim_wait_idle()`): a segment
+scores in ~0.5 s at 15k locs vs a 25k reference with a 21x21 box, and on the hand-off thread
+every frame in that time was dropped (empty segments) while `_update_sr` blocked the GUI on
+`_sr_lock`. The thread publishes `AimView`s (`aim.py`, read-only copies) per generation into
+`_aim_views`; `_aim`/`_aim_retired` are properties over them. Linear
+interpolation between segment midpoints, so a frame's drift is final once the next
+segment is scored (`committed_frame`); stamps of later frames are kept in
+`_provisional` and subtracted and re-stamped when `LiveAIM.version` changes (mass is
+conserved; a test compares visualising often vs once). Distances are in nm, converted
+with `pixelSizeNm` / metadata / `AIM_FALLBACK_PIXEL_NM` (130, which makes the nm defaults
+Picasso's px defaults). Simulated 120 nm drift is recovered to ~1 nm. **`debugInfo`**
+(bool, restart) adds a `pSMLM: debug` text layer hanging below the SR render (`debug_lines()`: feed
+counters `_dbg`, canvas/provisional counts, the child's frame numbering via the `SMLMdebug`
+snapshot attr, `LiveAIM.last_score` per segment: best overlap vs the score map's median,
+in sigma; counts split into matched / no clear match / empty / building) and logs it every `DEBUG_LOG_INTERVAL_S`; a never-fed render warns once
+after `NO_FEED_WARNING_AFTER_DRAWS` draws regardless. Text layers share `_render_text`. Tests:
+`tests/test_psmlm_live_node.py`, `tests/test_aim_drift.py`.
+
+**`snapshot_received(state, metadata)` node hook (2026-12-11).**
+`AnalysisClass._notifySnapshotReceived` calls it in the main process for every analysed
+frame, with that frame's snapshot: on the subprocess proxy thread right after the
+shadow's `__dict__.update`, and in `runAnalysisThisImage` for in-process nodes, both
+**before** the visualisation drop gate. Off the GUI thread (no napari; lock what
+`visualise()` reads); an exception is logged once per node, never raised. Tests:
+`tests/test_rt_snapshot_received_hook.py`.
 
 **diplib import gotcha in `spawn`ed subprocesses (IPython inputhook):** if `'IPython'` is already in `sys.modules` in a subprocess (e.g. the app was launched from an IPython/Jupyter shell, or another import pulled IPython in) but `IPython.terminal.pt_inputhooks` hasn't itself been imported yet, `import diplib` raises `AttributeError: module 'IPython.terminal' has no attribute 'pt_inputhooks'` — modern IPython (9.x) only sets `pt_inputhooks` as an attribute of `IPython.terminal` once that submodule has actually been imported, but `diplib/viewer.py` (`from . import viewer` inside `diplib/__init__.py`) assumes it's already there whenever `'IPython' in sys.modules`. Both `subprocess_pool.py`'s pre-warm bootstrap and `FFT_im.py`'s `RealTimeFFT.__init__` work around it by doing `import IPython.terminal.pt_inputhooks` first when `'IPython' in sys.modules`, before `import diplib`. Apply the same guard to any new node that imports diplib in a subprocess-isolated context.
 

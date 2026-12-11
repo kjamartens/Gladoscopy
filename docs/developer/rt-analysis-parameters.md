@@ -99,8 +99,10 @@ Variable and Advanced modes for a bool kwarg are unchanged: they are still typed
 as text (`myBoolVar@Global` or `{myBoolVar@Global}`), since a variable/expression
 reference is not itself a boolean literal.
 
-**If you add a new typed widget** (e.g. a `QComboBox` for an enum-like kwarg, a
-`QSpinBox` for int), follow the same pattern:
+Kwargs that declare `"choices"` get a `QComboBox` the same way (see §5); its
+`currentText()` is what `currentData` stores.
+
+**If you add a new typed widget** (e.g. a `QSpinBox` for int), follow the same pattern:
 1. Branch on `typeFromKwarg()` in `createValueEditWidget()`.
 2. Keep the object name `LineEdit#<function>#<kwarg>`.
 3. Handle the new widget class in `wireValueEditWidget()` (default value + change
@@ -162,3 +164,41 @@ e.g. an RT node started from the live view, where `nodzInfo` is None.
 **Advanced (`{name@Origin}`) mode works for required kwargs of Analysis and
 custom-function nodes only.** RT-analysis nodes (the binder) and optional kwargs
 on the eval-text path still receive the raw text.
+
+## 5. Dropdowns and conditional parameters
+
+Three optional keys on a kwarg dict, handled by `autonomous/kwarg_conditions.py`
+(Qt-free rules) and `GUI/utils.py` (widgets):
+
+| Key | Effect |
+|---|---|
+| `"choices": [...]` | The Value-mode widget is a `QComboBox` with these entries (as text). A `"default"` that is not one of them selects the first. The value still goes through `coerceKwargValue()` for its declared `"type"`. |
+| `"visible_if": {"other": value}` | The kwarg's row is shown only while `other` has that value. A list value means any of them; several keys must all match. A *list of dicts* is an OR: the row shows when any one dict matches (`[{"nenaFrc": True}, {"aimDrift": True}]`). The controller's current text is compared after coercion to the controller's type (`True` matches `"True"`, `2` matches `"2.0"`). |
+| `"restart_on_change": True` | Changing it in the Controls dock restarts a running analysis of that method (`RTAnalysisPanel.reset`, debounced by `RT_RESTART_DEBOUNCE_MS`). Use it for kwargs read in `__init__`/`visualise_init()`, e.g. switches that decide which layers exist. |
+
+How visibility is applied:
+
+- `applyKwargVisibility(container, function)` hides every widget of a hidden kwarg
+  (label, the three fields, both buttons, the mode switch). For a shown kwarg it shows the
+  label and switch and lets `hideAdvVariables()` pick the field, so the
+  Value/Variable/Advanced mode is kept.
+- It runs when a controller's Value widget or mode switch changes (`wireKwargVisibility`,
+  called at the end of `layout_init` per function) and last in `layout_changedDropdown`,
+  because `resetLayout` re-shows all of the selected method's widgets.
+- It does nothing for a method that is not the selected one (same `currentData` check as
+  `hideAdvVariables`), since every method's widgets share one grid.
+- A hidden controller hides its dependents. A controller in Variable or Advanced mode has no
+  value the GUI can know, so its dependents stay shown.
+- **Hidden kwargs are not removed**: their values stay in `currentData`, are persisted and are
+  passed to the node, which ignores them.
+
+The RT-analysis panel's `widget_value`/`set_widget_value`/`default_widget_value` handle the
+`QComboBox`; `set_widget_value` raises `ValueError` for a value that is not a choice (so the
+external API's `setParams` returns an error), and a stale saved choice is logged and skipped.
+The API's method list (`api/ops/rt.py`) carries `choices`, `visible_if` and
+`restart_on_change`, and the web console mirrors the visibility rule.
+`preLoadOptions_analysis` (Nodz dialogs) now calls `setChecked` on a checkbox: it used to call
+`setText`, which relabelled the box and left it unchanged.
+
+Tests: `tests/test_kwarg_conditions.py`, `tests/test_rt_analysis_panel.py` (the `CondNode`
+tests, including the Nodz-dialog mode), `tests/test_api_rt_kwargs_meta.py`.

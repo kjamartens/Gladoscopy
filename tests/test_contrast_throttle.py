@@ -129,7 +129,8 @@ class TestLayerCreationDefaultsToContinuous:
         # click or on the first frame), the frameByFrame one inline.
         for fn in (napariGlados._napariUpdateLive_locked, napariGlados._build_mda_layer):
             source = inspect.getsource(fn)
-            assert "layer._keep_auto_contrast = True" in source, (
+            # Through the helper that also ticks napari's "continuous" button.
+            assert "set_continuous_auto_contrast(" in source, (
                 f"expected {fn.__name__} to default its new layer to continuous "
                 "auto-contrast"
             )

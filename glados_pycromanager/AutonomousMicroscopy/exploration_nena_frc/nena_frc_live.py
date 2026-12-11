@@ -348,6 +348,7 @@ class IncrementalNeNAFRC:
         self.fine_counts = np.zeros(int(math.ceil(self.r_max / self.fine_bin)), np.int64)
         self.n_pairs = 0
         self._nena_popt = None
+        self.nena_range_capped = False   # last histogram hit r_max (see nena_histogram)
         self._tail = None             # newest frame seen so far: (frame, x, y, chain sum x, sum y, count)
 
         # FRC state
@@ -445,10 +446,17 @@ class IncrementalNeNAFRC:
             return None, None
         cum = np.cumsum(self.fine_counts)
         k = int(math.floor(self.n_pairs * 0.25))       # rank of the 25th percentile among ALL pairs
+        # Only distances < r_max are stored, so the range is capped there. It is reached when
+        # most next-frame neighbours are unrelated molecules (sparse blinking, spots over the
+        # whole field): then even the 25th percentile lies beyond r_max. The same-molecule peak
+        # is still there and the model's linear term takes the random pairs, so fit anyway --
+        # raising here used to cost the FRC readout as well.
         if k >= cum[-1]:
-            raise RuntimeError('25th-percentile NN distance exceeds r_max; raise r_max_nm')
-        p25 = (np.searchsorted(cum, k + 1) + 0.5) * self.fine_bin
-        max_d = max(20.0, 4 * p25)
+            p25 = float('inf')
+        else:
+            p25 = (np.searchsorted(cum, k + 1) + 0.5) * self.fine_bin
+        max_d = min(max(20.0, 4 * p25), self.r_max)
+        self.nena_range_capped = 4 * p25 > self.r_max
         bin_w = max_d / self.nena_bins
         fine_c = (np.arange(self.fine_counts.size) + 0.5) * self.fine_bin
         keep = fine_c < max_d

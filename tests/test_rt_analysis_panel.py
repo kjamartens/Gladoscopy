@@ -20,6 +20,7 @@ pytest.importorskip("PyQt5.QtWidgets")
 MODULE = "FakeRTPanelNode"
 NODE = f"{MODULE}.FakeNode"
 OTHER = f"{MODULE}.OtherNode"
+COND = f"{MODULE}.CondNode"
 
 
 def _fake_metadata():
@@ -37,6 +38,20 @@ def _fake_metadata():
             "help_string": "",
             "required_kwargs": [kw("count", 3, int)],
             "optional_kwargs": [],
+        },
+        #Conditional parameters (autonomous/kwarg_conditions.py).
+        "CondNode": {
+            "display_name": "Conditional node",
+            "help_string": "A node with conditional parameters.",
+            "required_kwargs": [kw("radius", 3, int)],
+            "optional_kwargs": [
+                dict(kw("mode", "fast", str), choices=["fast", "slow"]),
+                dict(kw("slowFactor", 2.0, float), visible_if={"mode": "slow"}),
+                dict(kw("render", True, bool), restart_on_change=True),
+                dict(kw("sigma", 1.0, float), visible_if={"render": True}),
+                dict(kw("sigmaUnit", "px", str), choices=["px", "nm"], visible_if={"render": True}),
+                dict(kw("nmScale", 100.0, float), visible_if={"sigmaUnit": "nm"}),
+            ],
         },
     }
 
@@ -410,3 +425,218 @@ def test_activate_can_raise_instead_of_showing_a_box(qapp, fake_node, shared, ap
     monkeypatch.setattr(ac, "create_real_time_analysis_thread", boom)
     with pytest.raises(RuntimeError, match="init failed"):
         panel.activate(NODE, raise_errors=True)
+
+
+# --------------------------------------------------------------------------
+# Conditional parameters: dropdowns, visible_if, restart_on_change; Help
+# --------------------------------------------------------------------------
+
+def _cond_panel(shared, persist=False):
+    from glados_pycromanager.GUI.rt_analysis_panel import RTAnalysisPanel
+    return RTAnalysisPanel(shared, persist=persist, function_names=[COND, NODE])
+
+
+def _shown(panel, kwarg, function=COND):
+    """Value widget and label both not hidden."""
+    from PyQt5.QtWidgets import QLabel
+    label = panel.paramsWidget.findChild(QLabel, f"Label#{function}#{kwarg}")
+    widget = _widget(panel, kwarg, function)
+    assert label.isHidden() == widget.isHidden()
+    return not widget.isHidden()
+
+
+def test_choices_become_a_dropdown_with_the_default(qapp, fake_node, shared, appdata):
+    from PyQt5.QtWidgets import QComboBox
+    panel = _cond_panel(shared)
+    mode = _widget(panel, "mode", COND)
+    assert isinstance(mode, QComboBox)
+    assert [mode.itemText(i) for i in range(mode.count())] == ["fast", "slow"]
+    assert mode.currentText() == "fast"
+    assert panel.currentData[f"LineEdit#{COND}#mode"] == "fast"
+    mode.setCurrentText("slow")
+    assert panel.currentData[f"LineEdit#{COND}#mode"] == "slow"
+    assert panel.isModified(mode)
+
+
+def test_a_dropdown_shows_and_hides_its_dependents(qapp, fake_node, shared, appdata):
+    panel = _cond_panel(shared)
+    assert not _shown(panel, "slowFactor")
+    _widget(panel, "mode", COND).setCurrentText("slow")
+    assert _shown(panel, "slowFactor")
+    _widget(panel, "mode", COND).setCurrentText("fast")
+    assert not _shown(panel, "slowFactor")
+
+
+def test_a_checkbox_hides_its_dependents_transitively(qapp, fake_node, shared, appdata):
+    panel = _cond_panel(shared)
+    _widget(panel, "sigmaUnit", COND).setCurrentText("nm")
+    assert _shown(panel, "sigma") and _shown(panel, "sigmaUnit") and _shown(panel, "nmScale")
+    _widget(panel, "render", COND).setChecked(False)
+    assert not _shown(panel, "sigma") and not _shown(panel, "sigmaUnit")
+    assert not _shown(panel, "nmScale")           #its controller is hidden
+    #Hidden values are kept and still reach the node.
+    assert panel.currentData[f"LineEdit#{COND}#sigmaUnit"] == "nm"
+    _widget(panel, "render", COND).setChecked(True)
+    assert _shown(panel, "nmScale")
+
+
+def test_restore_defaults_reapplies_visibility(qapp, fake_node, shared, appdata):
+    panel = _cond_panel(shared)
+    _widget(panel, "render", COND).setChecked(False)
+    _widget(panel, "mode", COND).setCurrentText("slow")
+    panel.restoreDefaults()
+    assert _shown(panel, "sigma") and not _shown(panel, "slowFactor")
+
+
+def test_visibility_survives_switching_methods(qapp, fake_node, shared, appdata):
+    """resetLayout re-shows a method's widgets; the conditions are applied after it."""
+    panel = _cond_panel(shared)
+    panel.methodDropdown.setCurrentText("Fake node")
+    assert _widget(panel, "slowFactor", COND).isHidden() and _widget(panel, "sigma", COND).isHidden()
+    panel.methodDropdown.setCurrentText("Conditional node")
+    assert not _shown(panel, "slowFactor") and _shown(panel, "sigma")
+
+
+def test_an_unselected_methods_edit_shows_nothing(qapp, fake_node, shared, appdata):
+    panel = _cond_panel(shared)
+    panel.methodDropdown.setCurrentText("Fake node")
+    panel.setParams(COND, {"mode": "slow"})
+    assert _widget(panel, "slowFactor", COND).isHidden()
+
+
+def test_a_saved_choice_round_trips(qapp, fake_node, shared, appdata):
+    panel = _cond_panel(shared, persist=True)
+    _widget(panel, "mode", COND).setCurrentText("slow")
+    panel.saveSettings()
+    again = _cond_panel(shared, persist=True)
+    assert _widget(again, "mode", COND).currentText() == "slow"
+    assert _shown(again, "slowFactor")
+
+
+def test_a_stale_saved_choice_is_ignored(qapp, fake_node, shared, appdata):
+    appdata.parent.mkdir(parents=True, exist_ok=True)
+    appdata.write_text(json.dumps({"RTAnalysis": {"selected": "Conditional node",
+                                                  "values": {f"LineEdit#{COND}#mode": "gone"}}}))
+    panel = _cond_panel(shared, persist=True)
+    assert _widget(panel, "mode", COND).currentText() == "fast"
+
+
+def test_set_params_rejects_an_unknown_choice(qapp, fake_node, shared, appdata):
+    panel = _cond_panel(shared)
+    with pytest.raises(ValueError):
+        panel.setParams(COND, {"mode": "medium"})
+    assert panel.setParams(COND, {"mode": "slow", "render": False})["render"] == "False"
+
+
+def test_a_restart_on_change_edit_restarts_the_running_method_once(qapp, fake_node, shared, appdata, fake_create):
+    panel = _cond_panel(shared)
+    panel.activate()
+    restarts = []
+    panel.reset = lambda function=None: restarts.append(function)
+    _widget(panel, "render", COND).setChecked(False)
+    _widget(panel, "render", COND).setChecked(True)
+    _widget(panel, "render", COND).setChecked(False)
+    assert restarts == []                         #debounced
+    panel._restartTimer.timeout.emit()
+    assert restarts == [COND]
+    #A plain kwarg applies live, without a restart.
+    _widget(panel, "sigma", COND).setText("2.5")
+    panel._restartTimer.timeout.emit()
+    assert restarts == [COND]
+    assert panel._runs[COND]["info"][f"LineEdit#{COND}#sigma"] == "2.5"
+
+
+def test_a_restart_on_change_edit_does_nothing_when_not_running(qapp, fake_node, shared, appdata, fake_create):
+    panel = _cond_panel(shared)
+    _widget(panel, "render", COND).setChecked(False)
+    assert not panel._restartTimer.isActive()
+
+
+def test_the_real_restart_brings_the_new_setting(qapp, fake_node, shared, appdata, fake_create):
+    panel = _cond_panel(shared)
+    panel.activate()
+    _widget(panel, "render", COND).setChecked(False)
+    panel._restartTimer.timeout.emit()
+    qapp.processEvents()                          #the deferred re-activation
+    assert len(fake_create) == 2 and fake_create[0].destroyed
+    assert fake_create[1].info[f"LineEdit#{COND}#render"] == "False"
+
+
+def test_help_without_a_file_shows_the_about_page(qapp, fake_node, shared, appdata):
+    panel = _cond_panel(shared)
+    dialog = panel.showHelp()
+    text = dialog.browser.toPlainText()
+    assert dialog.help_file is None
+    assert "Conditional node" in text and "A node with conditional parameters." in text
+    assert "slowFactor" in text and "shown when mode = slow" in text
+    dialog.close()
+
+
+def test_help_prefers_a_markdown_file_next_to_the_node(qapp, fake_node, shared, appdata, tmp_path, monkeypatch):
+    sys.modules[MODULE].__file__ = str(tmp_path / f"{MODULE}.py")
+    (tmp_path / f"{MODULE}.md").write_text("# Module help\n\nshared page", encoding="utf-8")
+    from glados_pycromanager.GUI import node_help
+    assert node_help.node_help_file(COND) == str(tmp_path / f"{MODULE}.md")
+    (tmp_path / f"{MODULE}.CondNode.md").write_text("# Cond help\n\nper-node page", encoding="utf-8")
+    panel = _cond_panel(shared)
+    dialog = panel.showHelp()
+    assert dialog.help_file == str(tmp_path / f"{MODULE}.CondNode.md")
+    assert "per-node page" in dialog.browser.toPlainText()
+    dialog.close()
+
+
+def test_nodz_dialog_mode_hides_the_whole_row_and_keeps_the_mode(qapp, fake_node):
+    """With the Value/Variable/Advanced switch (Nodz dialogs), a hidden kwarg hides
+    its switch and fields too, and showing it again respects the chosen mode."""
+    from PyQt5.QtWidgets import QComboBox, QGridLayout, QVBoxLayout, QWidget
+
+    from glados_pycromanager.GUI import utils
+    _names, displayMap = utils.displayNamesFromFunctionNames([COND], '')
+    host = QWidget()
+    outer = QVBoxLayout(host)
+    grid = QGridLayout()
+    outer.addLayout(grid)
+    host.currentData = {'__displayNameFunctionNameMap__': displayMap}
+    dropdown = QComboBox()
+    dropdown.setObjectName('comboBox_RTanalysisFunctions_KEEP')
+    dropdown.addItem(displayMap[0][0])
+    utils.layout_init(grid, '', displayMap, current_dropdown=dropdown, nodzInfo=None,
+                      skipInput=True, showVariableOptions=True)
+
+    def w(prefix, kwarg):
+        return host.findChild(QWidget, f"{prefix}#{COND}#{kwarg}")
+
+    assert w("ComboBoxSwitch", "slowFactor").isHidden() and w("LineEdit", "slowFactor").isHidden()
+    w("ComboBoxSwitch", "slowFactor").setCurrentText("Variable")
+    w("LineEdit", "mode").setCurrentText("slow")
+    assert not w("ComboBoxSwitch", "slowFactor").isHidden()
+    assert not w("LineEditVariable", "slowFactor").isHidden()
+    assert w("LineEdit", "slowFactor").isHidden()          #Variable mode, not Value
+    #A controller in Variable mode has no knowable value: its dependents show.
+    w("LineEdit", "render").setChecked(False)
+    assert w("LineEdit", "sigma").isHidden()
+    w("ComboBoxSwitch", "render").setCurrentText("Variable")
+    assert not w("LineEdit", "sigma").isHidden()
+
+
+def test_preload_checks_a_checkbox_instead_of_relabelling_it(qapp, fake_node):
+    from PyQt5.QtWidgets import QComboBox, QGridLayout, QVBoxLayout, QWidget
+
+    from glados_pycromanager.GUI import utils
+    _names, displayMap = utils.displayNamesFromFunctionNames([COND], '')
+    host = QWidget()
+    outer = QVBoxLayout(host)
+    grid = QGridLayout()
+    outer.addLayout(grid)
+    host.currentData = {'__displayNameFunctionNameMap__': displayMap,
+                        '__selectedDropdownEntryAnalysis__': displayMap[0][0]}
+    dropdown = QComboBox()
+    dropdown.addItem(displayMap[0][0])
+    utils.layout_init(grid, '', displayMap, current_dropdown=dropdown, nodzInfo=None,
+                      skipInput=True, showVariableOptions=True)
+    box = host.findChild(QWidget, f"LineEdit#{COND}#render")
+    assert box.isChecked()
+    utils.preLoadOptions_analysis(grid, {f"LineEdit#{COND}#render": "False",
+                                         f"LineEdit#{COND}#mode": "slow"})
+    assert not box.isChecked() and box.text() == ""
+    assert host.findChild(QWidget, f"LineEdit#{COND}#mode").currentText() == "slow"

@@ -653,13 +653,41 @@ function selectRt(fn, rerender = true) {
     const label = document.createElement("label"); label.textContent = kw.display_name || kw.name; label.title = kw.description;
     let input;
     const current = m.params[kw.name];
-    if (kw.type === "bool") { input = document.createElement("input"); input.type = "checkbox"; input.checked = String(current ?? kw.default).toLowerCase() === "true"; }
+    if (kw.choices) { input = document.createElement("select"); for (const c of kw.choices) input.add(new Option(c, c)); input.value = String(current ?? kw.default ?? kw.choices[0]); }
+    else if (kw.type === "bool") { input = document.createElement("input"); input.type = "checkbox"; input.checked = String(current ?? kw.default).toLowerCase() === "true"; }
     else { input = document.createElement("input"); input.className = "txt"; input.value = current ?? kw.default ?? ""; if (kw.type === "int" || kw.type === "float") input.type = "number"; input.step = "any"; }
     input.dataset.kw = kw.name; input.dataset.type = kw.type || "";
-    form.append(label, input);
-    if (kw.description) { const d = document.createElement("div"); d.className = "desc"; d.textContent = kw.description; form.appendChild(d); }
+    const parts = [label, input];
+    if (kw.description) { const d = document.createElement("div"); d.className = "desc"; d.textContent = kw.description; parts.push(d); }
+    for (const p of parts) p.dataset.row = kw.name;
+    form.append(...parts);
+    input.addEventListener("change", () => rtApplyVisibility(m));
   }
   if (!m.kwargs.length) form.innerHTML = '<span class="muted">no parameters</span>';
+  rtApplyVisibility(m);
+}
+// Mirror of autonomous/kwarg_conditions.py's visible_if rule: every key must match,
+// a list matches any value, a hidden controller hides its dependents; a list of
+// condition objects is an OR of them.
+function rtApplyVisibility(m) {
+  const values = {}; $("rtParams").querySelectorAll("[data-kw]").forEach((i) => { values[i.dataset.kw] = i.type === "checkbox" ? String(i.checked) : i.value; });
+  const byName = Object.fromEntries(m.kwargs.map((k) => [k.name, k]));
+  const norm = (v, t) => t === "bool" ? String(v).toLowerCase() === "true" : (t === "int" || t === "float") ? Number(v) : String(v);
+  const memo = {};
+  const visible = (name, seen = new Set()) => {
+    if (name in memo) return memo[name];
+    const kw = byName[name]; if (!kw || !kw.visible_if) return (memo[name] = true);
+    if (seen.has(name)) return false; seen.add(name);
+    const met = (conds) => Object.entries(conds).every(([ctrl, want]) => {
+      const c = byName[ctrl]; if (!c) return true;
+      if (!visible(ctrl, seen)) return false;
+      const options = Array.isArray(want) ? want : [want];
+      return options.some((o) => norm(o, c.type) === norm(values[ctrl] ?? c.default, c.type));
+    });
+    const alts = (Array.isArray(kw.visible_if) ? kw.visible_if : [kw.visible_if]).filter((a) => a && Object.keys(a).length);
+    return (memo[name] = !alts.length || alts.some(met));
+  };
+  $("rtParams").querySelectorAll("[data-row]").forEach((el) => { el.style.display = visible(el.dataset.row) ? "" : "none"; });
 }
 function rtParams() {
   const out = {};

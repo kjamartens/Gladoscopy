@@ -304,7 +304,8 @@ class napariOverlay:
         # new layer with polygons and text
         from glados_pycromanager.GUI.fast_image_layer import add_fast_image
         self.layer = add_fast_image(self.napariViewer, im,scale=self.layer_scale,opacity = self.opacity,visible=self.visible,blending=self.blending,colormap=self.colormap)
-        
+        layer_group.set_continuous_auto_contrast(self.napariViewer, self.layer)
+
     #Update an overlay that shows an image
     def drawImageOverlay(self,im=np.zeros((300,300))):
         """
@@ -516,6 +517,32 @@ class AnalysisThread_customFunction_Visualisation(QThread):
 # RealTimeFFT, shipping the full-size FFT array *and* the cached taper window
 # across the process boundary on every single frame.
 _SUBPROCESS_SNAPSHOT_TYPES = (int, float, bool, str, bytes, type(None), np.ndarray, list, dict, tuple)
+
+
+def _notifySnapshotReceived(RT_analysis_object, state_snapshot, metadata):
+    """Hand one analysed frame's snapshot to the node's `snapshot_received`, if any.
+
+    Called in the main process for *every* analysed frame -- on the subprocess
+    proxy thread or the in-process analysis thread -- before the visualisation
+    drop gate, which only lets a fraction of frames reach `visualise()`. A node
+    that accumulates across frames in the main process (pSMLM_live's SR render)
+    uses it to see them all. Runs off the GUI thread: the node must not touch
+    napari here, and must lock what `visualise()` also reads.
+    """
+    hook = getattr(RT_analysis_object, 'snapshot_received', None)
+    if not callable(hook) or state_snapshot is None:
+        return
+    try:
+        hook(state_snapshot, metadata)
+    except Exception:
+        #Once per node instance: this runs per frame.
+        if not getattr(RT_analysis_object, '_glados_snapshot_hook_failed', False):
+            logging.exception('RT-analysis node snapshot_received() failed '
+                              '(logged once per node)')
+            try:
+                RT_analysis_object._glados_snapshot_hook_failed = True
+            except Exception:
+                pass
 
 
 def _build_state_snapshot(RT_analysis_object, snapshot_attrs):
@@ -1195,6 +1222,8 @@ class AnalysisProcess_customFunction(QThread):
                                          state=state_snapshot)
                         if self.visualisationObject is not None and self.RT_analysis_object is not None:
                             self.RT_analysis_object.__dict__.update(state_snapshot)
+                            _notifySnapshotReceived(self.RT_analysis_object, state_snapshot,
+                                                    out_metadata)
                             #Free here: the snapshot is already built and already
                             #copied (it was unpickled out of the worker's queue).
                             #Recorded before the visualisation drop-gate below so
@@ -1562,6 +1591,7 @@ class AnalysisThread_customFunction(QThread):
             session = getattr(self, '_replay_session', None)
             if session is not None:
                 _recordReplayFrame(session, shared_data, metadata, state_snapshot)
+            _notifySnapshotReceived(self.RT_analysis_object, state_snapshot, metadata)
             logging.debug('Attempting RT visualisation!')
             # self.update_napariLayer(analysisInfo,image,metadata=metadata,core=core)
             # if self.visualisationObject.visualisation_queue.empty():

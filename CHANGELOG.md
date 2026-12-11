@@ -12,6 +12,28 @@ Changes since May 2026. Design notes and per-step decisions from this period are
 
 ### Added
 
+- **Conditional node parameters**: a node's kwarg can be a dropdown (`choices`), can show only
+  while another kwarg has a given value (`visible_if`), and can restart a running RT analysis
+  when changed (`restart_on_change`). Works in the Controls dock, the Nodz node dialogs and the
+  web console. See *Developer → Node parameters*, section 5.
+- **Help button** in the Controls dock's real-time analysis section: shows the node's Markdown
+  help file (`<Module>.md` next to its script), or an About page from its metadata.
+- **One `pSMLM live` node** replaces `pSMLM_live` ("pSMLM live + SR") and
+  `pSMLM_live_precision` ("pSMLM live + NeNA/FRC"): switches for the localization overlay, the
+  SR render and the NeNA/FRC readout, each showing its settings only while on; a detection
+  dropdown (B-spline wavelet / raw threshold) and an FRC smoothing choice. Saved settings of
+  the removed `pSMLM_live_precision` are dropped.
+- **AIM drift correction for the pSMLM live SR render** (`aimDrift`, XY only): adaptive
+  intersection maximization (Ma et al. 2024), adapted from Picasso and made incremental, so the
+  render is drift corrected while the acquisition runs. The reference grows with every
+  matched segment; each search is centred on where the drift is heading and widens when the
+  best shift lies on its edge, so drift faster than the search radius is still followed.
+  Defaults: 50 nm intersection distance, 500 nm search radius. An optional chance test
+  (`aimMinSigma`) leaves data AIM cannot match uncorrected rather than smeared. With AIM on,
+  NeNA/FRC are computed from the drift-corrected localizations too. A `debugInfo` switch shows
+  what the SR render and AIM receive and do. The pSMLM live SR render now also
+  includes every analysed frame, not only those the overlay drew (new node hook
+  `snapshot_received`). `visible_if` accepts a list of conditions (OR).
 - **NDTiff acquisitions open in Fiji as hyperstacks**: after an MDA saved as NDTiff, Glados
   makes each `.tif` an ImageJ hyperstack (axes as sliders, pixel size and Z step set), without
   changing the pixels, the metadata or `NDTiff.index`, and reversibly. On by default; see

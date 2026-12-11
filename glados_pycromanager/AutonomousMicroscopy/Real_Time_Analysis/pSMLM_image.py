@@ -29,7 +29,7 @@ def __function_metadata__():
                 {"name": "ROIradius", "description": "ROIradius", "default": 3, "type": int}
             ],
             "optional_kwargs": [
-                {"name": "stdmult", "description": "stdmult", "default": 2, "type": int},
+                {"name": "stdmult", "description": "stdmult", "default": 2.0, "type": float},
                 {
                     "name": "hist_width",
                     "description": "Histogram Kernel Width (upsampled px)",
@@ -176,7 +176,7 @@ class pSMLM_image:
         import pandas as pd  # deferred: not needed until a frame is analysed
         # logging.info(f'Starting Updating pSMLM running at time: {time.time()}')
         self.dummyValue = np.random.randint(0, 101)
-        locPeaks = getLocalPeaks_rawIm(image, int(kwargs['ROIradius']),stdmult=int(kwargs['stdmult']))
+        locPeaks = getLocalPeaks_rawIm(image, int(kwargs['ROIradius']),stdmult=float(kwargs['stdmult']))
         logging.debug("pSMLM: image min/max/mean=%.1f/%.1f/%.1f, peaks found=%d (ROIradius=%s, stdmult=%s)",
                      image.min(), image.max(), image.mean(), len(locPeaks),
                      kwargs['ROIradius'], kwargs['stdmult'])
