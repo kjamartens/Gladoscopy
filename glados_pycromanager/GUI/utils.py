@@ -44,6 +44,7 @@ from PyQt5.QtWidgets import (
 if 'glados_pycromanager' not in sys.modules and 'site-packages' not in __file__:
     sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
 
+from glados_pycromanager.autonomous import kwarg_conditions as _kwarg_conditions
 from glados_pycromanager.autonomous import registry as _node_registry
 from glados_pycromanager.docs_links import (
     API_REFERENCE_PAGE,
@@ -626,7 +627,12 @@ def createValueEditWidget(functionname,kwargname):
     widget kinds, since hideAdvVariables()/getFunctionEvalTextFromCurrentData_* only ever key
     off that name, not the widget class - see docs/developer/rt-analysis-parameters.md.
     """
-    if typeFromKwarg(functionname,kwargname) == bool:
+    choices = _kwarg_conditions.kwarg_choices(_nodeFunctionEntry(functionname), kwargname)
+    if choices:
+        #Kwargs declaring "choices" get a dropdown (docs/developer/rt-analysis-parameters.md §5).
+        widget = QComboBox()
+        widget.addItems(choices)
+    elif typeFromKwarg(functionname,kwargname) == bool:
         widget = QCheckBox()
     else:
         widget = QLineEdit()
@@ -636,9 +642,14 @@ def createValueEditWidget(functionname,kwargname):
 def wireValueEditWidget(line_edit,defaultValue):
     """
     Apply the default value and hook up the change-signal for a widget built by
-    createValueEditWidget(), branching on whether it's a QCheckBox (bool) or QLineEdit (everything else).
+    createValueEditWidget(): a QComboBox (choices), QCheckBox (bool) or QLineEdit (everything else).
     """
-    if isinstance(line_edit,QCheckBox):
+    if isinstance(line_edit,QComboBox):
+        #A default that is not one of the choices leaves the first entry selected.
+        if defaultValue is not None and line_edit.findText(str(defaultValue)) >= 0:
+            line_edit.setCurrentText(str(defaultValue))
+        line_edit.currentTextChanged.connect(lambda text,line_edit=line_edit: changeDataVarUponKwargChange(line_edit))
+    elif isinstance(line_edit,QCheckBox):
         if defaultValue is not None:
             if isinstance(defaultValue,str):
                 line_edit.setChecked(defaultValue.strip().lower() in ('true','1'))
@@ -649,6 +660,113 @@ def wireValueEditWidget(line_edit,defaultValue):
         if defaultValue is not None:
             line_edit.setText(str(defaultValue))
         line_edit.textChanged.connect(lambda text,line_edit=line_edit: kwargValueInputChanged(line_edit))
+
+
+def _valueWidgetText(widget):
+    """A Value-mode kwarg widget's current value, as `currentData` stores it."""
+    if isinstance(widget, QComboBox):
+        return widget.currentText()
+    if isinstance(widget, QCheckBox):
+        return str(widget.isChecked())
+    return widget.text()
+
+
+def _functionIsSelected(container, functionname, kwargWidgets):
+    """Whether `functionname`'s parameters are the ones on show in `container`.
+
+    Every method's widgets live in the same grid (`resetLayout` hides the others),
+    so a visibility pass for an unselected method must do nothing. Uses the same
+    `currentData` lookup as `hideAdvVariables`; without one, the method is selected
+    when any of its kwarg labels is not hidden.
+    """
+    currentData = getattr(container, 'currentData', None)
+    if isinstance(currentData, dict) and '__selectedDropdownEntryAnalysis__' in currentData:
+        selected = currentData.get('__selectedDropdownEntryAnalysis__')
+        for display, function in currentData.get('__displayNameFunctionNameMap__', []):
+            if display == selected:
+                return function == functionname
+    return any(w.objectName().startswith('Label#') and not w.isHidden() for w in kwargWidgets)
+
+
+def applyKwargVisibility(container, functionname, force=False):
+    """Show or hide `functionname`'s conditional kwargs (`visible_if`) in `container`.
+
+    `container` is the widget the kwarg widgets are children of (the RT panel's
+    parameter widget, a Nodz dialog). A kwarg is hidden with every widget it owns
+    (label, Value/Variable/Advanced fields and buttons, mode switch); when shown,
+    its mode switch decides which of the three fields appears, as `hideAdvVariables`
+    does. `force` skips the "is this the selected method" check (the caller just
+    selected it). See autonomous/kwarg_conditions.py for the rules.
+    """
+    if container is None:
+        return
+    entry = _nodeFunctionEntry(functionname)
+    conditional = _kwarg_conditions.conditional_kwargs(entry)
+    if not conditional:
+        return
+    marker = f'#{functionname}#'
+    byKwarg = {}
+    try:
+        children = container.findChildren(QWidget)
+    except RuntimeError:  #container already deleted
+        return
+    for child in children:
+        parts = child.objectName().split('#')
+        if len(parts) == 3 and marker in child.objectName():
+            byKwarg.setdefault(parts[2], []).append(child)
+    allWidgets = [w for ws in byKwarg.values() for w in ws]
+    if not force and not _functionIsSelected(container, functionname, allWidgets):
+        return
+
+    values, unknown = {}, set()
+    for kwarg, widgets in byKwarg.items():
+        for w in widgets:
+            prefix = w.objectName().split('#')[0]
+            if prefix == 'LineEdit':
+                values[kwarg] = _valueWidgetText(w)
+            elif prefix == 'ComboBoxSwitch' and w.currentText() != 'Value':
+                unknown.add(kwarg)
+    visible = _kwarg_conditions.visibility_map(entry, values, unknown)
+
+    for kwarg in conditional:
+        widgets = byKwarg.get(kwarg, [])
+        if not visible.get(kwarg, True):
+            for w in widgets:
+                w.hide()
+            continue
+        switch = next((w for w in widgets if w.objectName().startswith('ComboBoxSwitch#')), None)
+        for w in widgets:
+            prefix = w.objectName().split('#')[0]
+            if prefix in ('Label', 'ComboBoxSwitch'):
+                w.show()
+            elif switch is None and prefix in ('LineEdit', 'PushButton'):
+                w.show()
+        if switch is not None:
+            hideAdvVariables(switch, customParentChildren=widgets)
+
+
+def wireKwargVisibility(functionname, valueWidgets, switchWidgets=None):
+    """Re-apply `functionname`'s kwarg visibility whenever a controller changes.
+
+    `valueWidgets` maps kwarg -> its Value-mode widget, `switchWidgets` kwarg -> its
+    Value/Variable/Advanced switch. Only kwargs some `visible_if` names are wired.
+    The container is looked up when the signal fires (the widget's parent then).
+    """
+    entry = _nodeFunctionEntry(functionname)
+    for kwarg in _kwarg_conditions.controller_kwargs(entry):
+        widget = valueWidgets.get(kwarg)
+        if widget is not None:
+            refresh = lambda *_a, w=widget: applyKwargVisibility(w.parent(), functionname)
+            if isinstance(widget, QComboBox):
+                widget.currentTextChanged.connect(refresh)
+            elif isinstance(widget, QCheckBox):
+                widget.stateChanged.connect(refresh)
+            else:
+                widget.textChanged.connect(refresh)
+        switch = (switchWidgets or {}).get(kwarg)
+        if switch is not None:
+            switch.currentIndexChanged.connect(
+                lambda *_a, w=switch: applyKwargVisibility(w.parent(), functionname))
 
 def layout_changedDropdown(curr_layout,current_dropdown,displayNameToFunctionNameMap,parent=None):
     #Called whenever the dropdown is changed, hides everything and shows selectively only the chosen dropdown
@@ -693,6 +811,9 @@ def layout_changedDropdown(curr_layout,current_dropdown,displayNameToFunctionNam
                             # logging.debug(f"2Going to run hideAdvVariables with {child.objectName()}")
                             curr_layout.update()
                             hideAdvVariables(child,current_selected_function=current_selected_function)
+
+        #Conditional kwargs last: everything above re-showed the method's widgets.
+        applyKwargVisibility(curr_layout.parentWidget(), current_selected_function, force=True)
 
 
 def attemptToEvaluateVariables(value,nodzInfo):
@@ -1534,6 +1655,11 @@ def layout_init(curr_layout,className,displayNameToFunctionNameMap,current_dropd
             #every kwarg is then a plain Value.
             ShowVariablesOptions = showVariableOptions
 
+            #Value widgets / mode switches built for this function, for the
+            #conditional-kwarg (visible_if) wiring at the end of this iteration.
+            builtValueWidgets = {}
+            builtSwitchWidgets = {}
+
             k=0
             if not skipInput:
                 inputData = inputFromFunction(current_selected_function)
@@ -1681,9 +1807,11 @@ def layout_init(curr_layout,className,displayNameToFunctionNameMap,current_dropd
                             curr_layout.addLayout(SingleVar_Variables_boxLayout,4+(k+labelposoffset)%maxNrRows,(((k+labelposoffset))//maxNrRows)*2+1)
                             #Set the default value and add a on-change listener (branches on QCheckBox vs QLineEdit):
                             wireValueEditWidget(line_edit,defaultValue)
+                            builtValueWidgets[reqKwargs[k]] = line_edit
                             #Init the parent currentData storage:
                             changeDataVarUponKwargChange(line_edit)
                             if ShowVariablesOptions:
+                                builtSwitchWidgets[reqKwargs[k]] = comboBox_switch
                                 #Init the parent currentData storage:
                                 changeDataVarUponKwargChange(line_edit_variable)
                                 changeDataVarUponKwargChange(line_edit_adv)
@@ -1783,12 +1911,18 @@ def layout_init(curr_layout,className,displayNameToFunctionNameMap,current_dropd
                         curr_layout.addLayout(SingleVar_Variables_boxLayout,4+(k+labelposoffset+len(reqKwargs))%maxNrRows,(((k+labelposoffset+len(reqKwargs)))//maxNrRows)*2+1)
                         #Set the default value and add a on-change listener (branches on QCheckBox vs QLineEdit):
                         wireValueEditWidget(line_edit,defaultValue)
+                        builtValueWidgets[optKwargs[k]] = line_edit
                         #Init the parent currentData storage:
                         changeDataVarUponKwargChange(line_edit)
                         if ShowVariablesOptions:
+                            builtSwitchWidgets[optKwargs[k]] = comboBox_switch
                             #Init the parent currentData storage:
                             changeDataVarUponKwargChange(line_edit_variable)
                             changeDataVarUponKwargChange(line_edit_adv)
+
+            #Kwargs that other kwargs' visible_if depend on re-apply the visibility
+            #when they change (docs/developer/rt-analysis-parameters.md §5).
+            wireKwargVisibility(current_selected_function, builtValueWidgets, builtSwitchWidgets)
                         
     #Hides everything except the current layout
     layout_changedDropdown(curr_layout,current_dropdown,displayNameToFunctionNameMap)
@@ -1876,6 +2010,9 @@ def preLoadOptions_analysis(curr_layout,currentData,functionName='comboBox_analy
                         child.setCurrentText(currentData[child.objectName()])
                         # if 'ComboBoxSwitch#'+currentSelectedFunction in child.objectName():
                         #     hideAdvVariables(child)
+                    elif isinstance(child,QCheckBox):
+                        #setText would relabel the box, not (un)check it.
+                        child.setChecked(str(currentData[child.objectName()]).strip().lower() in _KWARG_TRUE_STRINGS)
                     else:
                         child.setText(str(currentData[child.objectName()]))
                     
@@ -1892,6 +2029,8 @@ def preLoadOptions_analysis(curr_layout,currentData,functionName='comboBox_analy
                             child.setCurrentText(currentData[child.objectName()])
                             # if 'ComboBoxSwitch#'+currentSelectedFunction in child.objectName():
                             #     hideAdvVariables(child)
+                        elif isinstance(child,QCheckBox):
+                            child.setChecked(str(currentData[child.objectName()]).strip().lower() in _KWARG_TRUE_STRINGS)
                         else:
                             child.setText(str(currentData[child.objectName()]))
                         

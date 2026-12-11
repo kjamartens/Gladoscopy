@@ -182,6 +182,8 @@ exclude = [
     "GUI/nodz/default_config.json",
     "GUI/*.json",
     "AutonomousMicroscopy/ExampleRecipes/*",
+    # Node help pages, opened by the RT-analysis panel's Help button (GUI/node_help.py).
+    "AutonomousMicroscopy/*/*.md",
     "api/static/*",
 ]
 [project.scripts]

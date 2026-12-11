@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="430" viewBox="0 0 900 430" font-family="Segoe UI, Arial, sans-serif">
+  <rect x="0" y="0" width="900" height="430" fill="#ffffff"/>
+  <text x="450" y="30" text-anchor="middle" font-size="18" font-weight="bold" fill="#1a202c">How a kwarg's visible_if reaches the panel</text>
+
+  <!-- metadata -->
+  <rect x="20" y="60" width="250" height="150" rx="8" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="2"/>
+  <text x="145" y="84" text-anchor="middle" font-size="15" font-weight="bold" fill="#2b6cb0">__function_metadata__()</text>
+  <text x="34" y="110" font-size="13" fill="#1a202c">srRender: bool, True,</text>
+  <text x="48" y="128" font-size="13" fill="#1a202c">restart_on_change</text>
+  <text x="34" y="152" font-size="13" fill="#1a202c">srSigma: visible_if</text>
+  <text x="48" y="170" font-size="13" fill="#1a202c">{srRender: True}</text>
+  <text x="34" y="194" font-size="13" fill="#1a202c">detection: choices [...]</text>
+
+  <!-- rules -->
+  <rect x="325" y="60" width="250" height="150" rx="8" fill="#f0fff4" stroke="#2f855a" stroke-width="2"/>
+  <text x="450" y="84" text-anchor="middle" font-size="15" font-weight="bold" fill="#2f855a">kwarg_conditions.py</text>
+  <text x="339" y="110" font-size="13" fill="#1a202c">visibility_map(entry, values,</text>
+  <text x="353" y="128" font-size="13" fill="#1a202c">unknown) -&gt; {kwarg: bool}</text>
+  <text x="339" y="152" font-size="13" fill="#1a202c">transitive, cycle-safe,</text>
+  <text x="339" y="170" font-size="13" fill="#1a202c">type-coerced compare</text>
+  <text x="339" y="194" font-size="13" fill="#4a5568">(Qt-free)</text>
+
+  <!-- widgets -->
+  <rect x="630" y="60" width="250" height="150" rx="8" fill="#ebf4ff" stroke="#2b6cb0" stroke-width="2"/>
+  <text x="755" y="84" text-anchor="middle" font-size="15" font-weight="bold" fill="#2b6cb0">utils.applyKwargVisibility</text>
+  <text x="644" y="110" font-size="13" fill="#1a202c">hidden: Label, LineEdit*,</text>
+  <text x="658" y="128" font-size="13" fill="#1a202c">PushButton*, ComboBoxSwitch</text>
+  <text x="644" y="152" font-size="13" fill="#1a202c">shown: Label + switch, then</text>
+  <text x="658" y="170" font-size="13" fill="#1a202c">hideAdvVariables picks the</text>
+  <text x="658" y="188" font-size="13" fill="#1a202c">Value/Variable/Adv field</text>
+
+  <line x1="270" y1="135" x2="317" y2="135" stroke="#4a5568" stroke-width="2"/>
+  <polygon points="325,135 315,130 315,140" fill="#4a5568"/>
+  <line x1="575" y1="135" x2="622" y2="135" stroke="#4a5568" stroke-width="2"/>
+  <polygon points="630,135 620,130 620,140" fill="#4a5568"/>
+
+  <!-- triggers -->
+  <text x="20" y="250" font-size="15" font-weight="bold" fill="#1a202c">Triggers</text>
+  <rect x="20" y="265" width="270" height="70" rx="8" fill="#f7fafc" stroke="#a0aec0" stroke-width="2"/>
+  <text x="155" y="292" text-anchor="middle" font-size="13" fill="#1a202c">controller widget changes</text>
+  <text x="155" y="312" text-anchor="middle" font-size="13" fill="#4a5568">(wireKwargVisibility, from layout_init)</text>
+  <rect x="315" y="265" width="270" height="70" rx="8" fill="#f7fafc" stroke="#a0aec0" stroke-width="2"/>
+  <text x="450" y="292" text-anchor="middle" font-size="13" fill="#1a202c">method selected in dropdown</text>
+  <text x="450" y="312" text-anchor="middle" font-size="13" fill="#4a5568">(last step of layout_changedDropdown)</text>
+  <rect x="610" y="265" width="270" height="70" rx="8" fill="#fffaf0" stroke="#b7791f" stroke-width="2"/>
+  <text x="745" y="292" text-anchor="middle" font-size="13" fill="#1a202c">restart_on_change edit, running</text>
+  <text x="745" y="312" text-anchor="middle" font-size="13" fill="#4a5568">-&gt; RTAnalysisPanel.reset(fn), 300 ms</text>
+
+  <line x1="155" y1="265" x2="700" y2="218" stroke="#4a5568" stroke-width="1.5" stroke-dasharray="5,4"/>
+  <polygon points="708,217 698,214 699,224" fill="#4a5568"/>
+  <line x1="450" y1="265" x2="725" y2="219" stroke="#4a5568" stroke-width="1.5" stroke-dasharray="5,4"/>
+  <polygon points="733,218 722,215 724,225" fill="#4a5568"/>
+
+  <text x="20" y="375" font-size="13" fill="#1a202c">Hidden kwargs keep their values: still in currentData, persisted, and passed to the node.</text>
+  <text x="20" y="397" font-size="13" fill="#1a202c">A controller in Variable/Advanced mode (Nodz) has no knowable value, so its dependents stay shown.</text>
+  <text x="20" y="419" font-size="13" fill="#1a202c">A method that is not the selected one is never touched (all methods share one grid).</text>
+</svg>

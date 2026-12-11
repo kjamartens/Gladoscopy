@@ -3,7 +3,13 @@
 One method dropdown (full width), the chosen method's parameters in a scroll
 area of fixed height, and one row of buttons: a toggle that reads "Activate" or,
 highlighted, "Deactivate" while the analysis runs; Reset (end() then init()
-with the panel's current settings); and Restore defaults.
+with the panel's current settings); Restore defaults; and Help (the node's
+Markdown file next to its script, else an About page from its metadata --
+`GUI/node_help.py`).
+
+Parameters may be dropdowns (`choices`), may show only when another one has a
+given value (`visible_if`), and may restart a running analysis when changed
+(`restart_on_change`): see `autonomous/kwarg_conditions.py`.
 
 The parameter widgets are still built by `utils.layout_init`, the same builder
 the Nodz node dialogs use, so the `currentData` dict it fills (keyed by widget
@@ -60,6 +66,9 @@ RT_SETTINGS_SAVE_DELAY_MS = 500
 #: How often an active panel checks whether its analysis is still running (the
 #: user can end it from elsewhere, e.g. by closing its napari layer).
 RT_ACTIVE_POLL_MS = 500
+#: Delay before a running analysis restarts after a `restart_on_change` kwarg is
+#: edited, so several quick edits cost one restart.
+RT_RESTART_DEBOUNCE_MS = 300
 
 _KWARG_WIDGET_PREFIX = 'LineEdit'
 
@@ -96,13 +105,22 @@ def _as_bool(value) -> bool:
 
 def widget_value(widget) -> str:
     """A kwarg widget's value as the string `currentData` stores for it."""
+    if isinstance(widget, QComboBox):
+        return widget.currentText()
     if isinstance(widget, QCheckBox):
         return str(widget.isChecked())
     return widget.text()
 
 
 def set_widget_value(widget, value) -> None:
-    if isinstance(widget, QCheckBox):
+    """Raises ValueError for a value a dropdown does not offer."""
+    if isinstance(widget, QComboBox):
+        text = '' if value is None else str(value)
+        if widget.findText(text) < 0:
+            options = [widget.itemText(i) for i in range(widget.count())]
+            raise ValueError(f'{text!r} is not one of {options}')
+        widget.setCurrentText(text)
+    elif isinstance(widget, QCheckBox):
         widget.setChecked(_as_bool(value))
     else:
         widget.setText('' if value is None else str(value))
@@ -111,9 +129,22 @@ def set_widget_value(widget, value) -> None:
 def default_widget_value(widget, function, kwarg) -> str:
     """What `widget` shows for the kwarg's declared default, in `widget_value` form."""
     default = utils.defaultValueFromKwarg(function, kwarg)
+    if isinstance(widget, QComboBox):
+        #A default that is not a choice leaves the first entry selected.
+        if default is not None and widget.findText(str(default)) >= 0:
+            return str(default)
+        return widget.itemText(0) if widget.count() else ''
     if isinstance(widget, QCheckBox):
         return str(_as_bool(default) if default is not None else False)
     return '' if default is None else str(default)
+
+
+def _set_saved_value(widget, value) -> None:
+    """`set_widget_value` for a value read back from storage: a stale choice is logged."""
+    try:
+        set_widget_value(widget, value)
+    except ValueError as exc:
+        logging.info('RT analysis: not restoring %s: %s', widget.objectName(), exc)
 
 
 class _ParamsScrollArea(QScrollArea):
@@ -198,9 +229,13 @@ class RTAnalysisPanel(QWidget):
         self.restoreDefaultsButton = QPushButton('Restore defaults')
         self.restoreDefaultsButton.setToolTip("Set this method's parameters back to their defaults.")
         self.restoreDefaultsButton.clicked.connect(self.restoreDefaults)
+        self.helpButton = QPushButton('Help')
+        self.helpButton.setToolTip("What this method does and what its parameters mean.")
+        self.helpButton.clicked.connect(self.showHelp)
         buttons.addWidget(self.toggleButton, 1)
         buttons.addWidget(self.resetButton)
         buttons.addWidget(self.restoreDefaultsButton)
+        buttons.addWidget(self.helpButton)
         layout.addLayout(buttons)
 
         self._saveTimer = QTimer(self)
@@ -210,6 +245,12 @@ class RTAnalysisPanel(QWidget):
         self._activePollTimer = QTimer(self)
         self._activePollTimer.setInterval(RT_ACTIVE_POLL_MS)
         self._activePollTimer.timeout.connect(self.refreshActiveState)
+        #Methods waiting for a restart after a restart_on_change edit.
+        self._pendingRestarts = set()
+        self._restartTimer = QTimer(self)
+        self._restartTimer.setSingleShot(True)
+        self._restartTimer.setInterval(RT_RESTART_DEBOUNCE_MS)
+        self._restartTimer.timeout.connect(self._restartPending)
 
         self._buildMethods(function_names if function_names is not None else discover_rt_function_names())
         #Show only the selected method's parameters (layout_init built them all).
@@ -264,7 +305,9 @@ class RTAnalysisPanel(QWidget):
                           current_dropdown=self.methodDropdown, nodzInfo=None, skipInput=True,
                           maxNrRows=10_000, showVariableOptions=False)
         for widget in self.kwargWidgets():
-            if isinstance(widget, QCheckBox):
+            if isinstance(widget, QComboBox):
+                widget.currentTextChanged.connect(lambda _text, w=widget: self._onParamEdited(w))
+            elif isinstance(widget, QCheckBox):
                 widget.stateChanged.connect(lambda _state, w=widget: self._onParamEdited(w))
             elif isinstance(widget, QLineEdit):
                 widget.textChanged.connect(lambda _text, w=widget: self._onParamEdited(w))
@@ -290,7 +333,7 @@ class RTAnalysisPanel(QWidget):
                 self.methodDropdown.blockSignals(False)
             for widget in self.kwargWidgets():
                 if widget.objectName() in state['values']:
-                    set_widget_value(widget, state['values'][widget.objectName()])
+                    _set_saved_value(widget, state['values'][widget.objectName()])
         finally:
             self._loading = False
         utils.layout_changedDropdown(self.paramsLayout, self.methodDropdown, self.displayNameMap)
@@ -326,7 +369,9 @@ class RTAnalysisPanel(QWidget):
 
         Goes through the widgets, so it is exactly a user edit: the value reaches
         `currentData`, a running analysis of that method, the modified highlight
-        and the saved state. Raises KeyError for a kwarg the method does not have.
+        and the saved state (and restarts the analysis for a `restart_on_change`
+        kwarg). Raises KeyError for a kwarg the method does not have, ValueError
+        for a value a dropdown does not offer.
         """
         widgets = {_kwarg_parts(w)[1]: w for w in self.kwargWidgets(function)}
         unknown = [k for k in params if k not in widgets]
@@ -335,8 +380,11 @@ class RTAnalysisPanel(QWidget):
         for kwarg, value in params.items():
             if isinstance(value, bool):
                 value = str(value)
+            #setText/setChecked/setCurrentText already emit the change signal wired to
+            #_onParamEdited when the value differs; call it once more for an unchanged
+            #value, which is harmless (a restart only follows a real change).
             set_widget_value(widgets[kwarg], value)
-            self._onParamEdited(widgets[kwarg])
+            self._onParamEdited(widgets[kwarg], changed=False)
         return self.paramsOf(function)
 
     def isModified(self, widget):
@@ -356,13 +404,20 @@ class RTAnalysisPanel(QWidget):
         modified = any(self.isModified(w) for w in self.kwargWidgets(function)) if function else False
         self.restoreDefaultsButton.setEnabled(modified)
 
-    def _onParamEdited(self, widget):
+    def _onParamEdited(self, widget, changed=True):
         #A running analysis of this method picks the edit up on its next frame,
         #as it did when it read the panel's dict directly. Existing keys only:
         #the analysis thread iterates this dict concurrently.
-        run = self._runs.get(_kwarg_parts(widget)[0])
+        function, kwarg = _kwarg_parts(widget)
+        run = self._runs.get(function)
         if run is not None and widget.objectName() in run['info']:
-            run['info'][widget.objectName()] = widget_value(widget)
+            if run['info'][widget.objectName()] != widget_value(widget):
+                run['info'][widget.objectName()] = widget_value(widget)
+                #A kwarg that decides e.g. which layers exist cannot apply live.
+                if changed and not self._loading and utils._kwarg_conditions.restarts_on_change(
+                        utils._nodeFunctionEntry(function), kwarg):
+                    self._pendingRestarts.add(function)
+                    self._restartTimer.start()
         self._refreshHighlight(widget)
         self._refreshRestoreButton()
         self._scheduleSave()
@@ -411,7 +466,7 @@ class RTAnalysisPanel(QWidget):
             if isinstance(values, dict):
                 for widget in self.kwargWidgets():
                     if widget.objectName() in values:
-                        set_widget_value(widget, values[widget.objectName()])
+                        _set_saved_value(widget, values[widget.objectName()])
             selected = state.get('selected')
             if selected and self.methodDropdown.findText(selected) >= 0:
                 self.methodDropdown.setCurrentText(selected)
@@ -545,9 +600,26 @@ class RTAnalysisPanel(QWidget):
             api_publish(self.shared_data, 'rt', 'deactivated', function=function)
         self.refreshActiveState()
 
-    def reset(self):
-        """end() then init() again for the selected method, with its current settings."""
-        function = self.currentFunction()
+    def _restartPending(self):
+        pending, self._pendingRestarts = self._pendingRestarts, set()
+        for function in pending:
+            logging.info('RT analysis: restarting %s after a restart_on_change edit', function)
+            self.reset(function)
+
+    def showHelp(self, function=None):
+        """The selected method's help: its Markdown file, else an About page."""
+        function = function or self.currentFunction()
+        if not function:
+            return None
+        from glados_pycromanager.GUI.node_help import NodeHelpDialog
+        dialog = NodeHelpDialog(function, parent=self)
+        dialog.show()
+        self._helpDialog = dialog  #non-modal; keep it alive
+        return dialog
+
+    def reset(self, function=None):
+        """end() then init() again for a method (default: the selected one), with its current settings."""
+        function = function or self.currentFunction()
         if not self.isActive(function):
             return
         self.deactivate(function)

@@ -3,6 +3,8 @@ import logging
 import os
 
 import numpy as np
+
+from glados_pycromanager.GUI.layer_group import set_continuous_auto_contrast
 from PyQt5.QtGui import QIcon
 
 """ 
@@ -110,7 +112,7 @@ def checkIfLayerExistsOrCreate(napariViewer,layer_name,layer_type='image',shared
         else:
             logging.error('Pixel size in MM set to 1, probably not set properly in MicroManager, please set this!')
             layer.scale = [1,1] #type:ignore
-        layer._keep_auto_contrast = True #type:ignore
+        set_continuous_auto_contrast(napariViewer, layer)
         napariViewer.reset_view()
         return layer
 
@@ -235,7 +237,7 @@ def addToExistingOrNewLayer(napariViewer,layer_name,image_data,layer_type='image
         else:
             logging.error('Pixel size in MM set to 1, probably not set properly in MicroManager, please set this!')
             layer.scale = [1,1,1]
-        layer._keep_auto_contrast = True #type:ignore
+        set_continuous_auto_contrast(napariViewer, layer)
         napariViewer.reset_view()
 
 def moveLayerToTop(napariViewer,layerName,selectLayer=True):

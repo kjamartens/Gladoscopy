@@ -411,3 +411,69 @@ def test_translate_broadcasts_to_leading_dimensions_on_real_napari_layers():
     stack = napari_layers.Image(np.zeros((5, 100, 100)), name='stack')
     stack.translate = [0.0, 42.0]
     assert list(stack.translate) == [0.0, 0.0, 42.0]
+
+
+def test_an_empty_points_layer_is_placed_once_it_has_data_not_given_a_nan_offset():
+    """An empty napari Points layer's extent is NaN. Placing it then used to set a NaN
+    translate and record the placement as done, so the layer (pSMLM live's debug text)
+    was never drawn. It must be skipped and placed on a later call instead."""
+    napari_layers = pytest.importorskip('napari.layers')
+    base = napari_layers.Image(np.zeros((64, 64)), name='frame')
+    text = napari_layers.Points([], name='text', scale=(0.1, 0.1))
+    assert np.isnan(text.extent.world).all()               # the napari fact this guards
+    assert compute_placement_offset(base, text, 'right') is None
+
+    group = NapariLayerGroup(
+        specs=[LayerSpec(name='frame', type='image'),
+               LayerSpec(name='text', type='points', placement='right')],
+        layers=[base, text])
+    group.apply_placement()
+    assert np.isfinite(text.translate).all()
+
+    text.data = np.array([[640.0, 0.0]])
+    group.apply_placement()                                 # same base extent: must retry
+    assert text.translate[-1] == pytest.approx(64 - 1 + 63 * DEFAULT_PLACEMENT_GAP_FRACTION)
+    assert text.extent.world[0][-1] > base.extent.world[1][-1]
+
+
+# --------------------------------------------------------------------------
+# continuous auto-contrast for RT image layers
+# --------------------------------------------------------------------------
+
+def test_rt_image_layers_start_in_continuous_auto_contrast():
+    viewer = FakeViewer()
+    image = create_layer(viewer, LayerSpec(name='im', type='image'))
+    points = create_layer(viewer, LayerSpec(name='pts', type='points'))
+    assert image._keep_auto_contrast is True
+    assert not hasattr(points, '_keep_auto_contrast')
+
+
+def test_adopted_layers_keep_their_auto_contrast_mode():
+    viewer = FakeViewer()
+    existing = FakeLayer('shared')
+    existing._keep_auto_contrast = False
+    viewer.layers.add(existing)
+    assert create_layer(viewer, LayerSpec(name='shared', type='image'))._keep_auto_contrast is False
+
+
+def test_continuous_checks_napari_button_so_once_can_turn_it_off(qapp):
+    # napari builds the "continuous" button unchecked and never reads the flag; with
+    # only the flag set, "once" (which just unchecks the button) left it continuous.
+    from types import SimpleNamespace
+    from napari.layers import Image
+    from napari._qt.layer_controls.qt_layer_controls_container import create_qt_layer_controls
+    from napari._qt.layer_controls.widgets.qt_contrast_limits import AutoScaleButtons
+    from glados_pycromanager.GUI.layer_group import set_continuous_auto_contrast
+
+    layer = Image(np.zeros((8, 8)))
+    controls = create_qt_layer_controls(layer)
+    viewer = SimpleNamespace(window=SimpleNamespace(_qt_viewer=SimpleNamespace(
+        controls=SimpleNamespace(widgets={layer: controls}))))
+    (buttons,) = controls.findChildren(AutoScaleButtons)
+    assert not buttons._auto_btn.isChecked()
+
+    set_continuous_auto_contrast(viewer, layer)
+    assert layer._keep_auto_contrast is True and buttons._auto_btn.isChecked()
+
+    buttons._once_btn.click()
+    assert layer._keep_auto_contrast is False and not buttons._auto_btn.isChecked()

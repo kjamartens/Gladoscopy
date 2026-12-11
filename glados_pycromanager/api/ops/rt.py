@@ -16,7 +16,8 @@ logger = logging.getLogger(__name__)
 
 
 def _kwargs_meta(function: str) -> list[dict]:
-    """The method's kwargs from its node metadata: name, type, default, description."""
+    """The method's kwargs from its node metadata: name, type, default, description,
+    and the conditional-parameter keys (choices, visible_if, restart_on_change)."""
     try:
         from glados_pycromanager.autonomous.registry import get_metadata
         meta = get_metadata(function) or {}
@@ -36,6 +37,11 @@ def _kwargs_meta(function: str) -> list[dict]:
                 "default": jsonable(kw.get("default")),
                 "description": kw.get("description", ""),
                 "display_name": kw.get("display_name", kw.get("name")),
+                # Conditional parameters (autonomous/kwarg_conditions.py).
+                "choices": [str(c) for c in kw["choices"]] if kw.get("choices") else None,
+                "visible_if": {k: jsonable(v) for k, v in kw["visible_if"].items()}
+                if isinstance(kw.get("visible_if"), dict) else None,
+                "restart_on_change": bool(kw.get("restart_on_change", False)),
             })
     return out
 

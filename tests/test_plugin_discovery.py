@@ -259,3 +259,24 @@ def test_reload_notifies_listeners(fake_node_package):
     del listener  # held weakly: a dropped listener is pruned, not called
     discovery.reload_all_node_modules()
     assert calls == [True]
+
+
+@pytest.mark.parametrize('folder', ['Real_Time_Analysis', 'Analysis_Measurements', 'CustomFunctions'])
+def test_every_registered_node_name_points_at_the_object_of_that_name(folder):
+    """`@register("Mod.Name")` must decorate `Name` itself. A helper inserted between a
+    decorator and its class silently took the registration (pSMLM live, 2026-12-11:
+    "_wrap_debug_line() got an unexpected keyword argument 'core'")."""
+    import glados_pycromanager  # noqa: F401
+    importlib.import_module(f'glados_pycromanager.AutonomousMicroscopy.{folder}')
+    from glados_pycromanager.autonomous import registry
+    pkg = f'glados_pycromanager.AutonomousMicroscopy.{folder}.'
+    checked = 0
+    for name, obj in registry._REGISTRY.items():
+        module = getattr(obj, '__module__', '') or ''
+        if not module.startswith(pkg):
+            continue
+        assert getattr(obj, '__name__', None) == name.split('.', 1)[1], (
+            f'{name!r} is registered to {obj!r}')
+        checked += 1
+    if folder == 'Real_Time_Analysis':
+        assert checked >= 5

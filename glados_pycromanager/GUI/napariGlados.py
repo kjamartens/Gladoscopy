@@ -34,6 +34,7 @@ from glados_pycromanager.Core.MDAGlados import MDAGlados
 from glados_pycromanager.Core.microscope_service import Priority
 from glados_pycromanager.GUI.frame_ring import DEFAULT_CAPACITY as FRAME_RING_CAPACITY
 from glados_pycromanager.GUI.fast_image_layer import FastImage, add_fast_image
+from glados_pycromanager.GUI.layer_group import set_continuous_auto_contrast
 from glados_pycromanager.GUI.frame_ring import FrameRing
 from glados_pycromanager.GUI.frame_writer import NDTiffFrameWriter, ZarrFrameWriter
 from glados_pycromanager.GUI.MMcontrols import microManagerControlsUI
@@ -849,7 +850,7 @@ def _build_mda_layer(shared_data, viewer, layer_name, colormap, frame_shape, dty
     # napari's own layer controls. This path re-slices via
     # `dims.set_current_step`, which goes through napari's slicing pipeline,
     # so napari's per-slice recompute adapts brightness by itself.
-    layer._keep_auto_contrast = True  # type:ignore
+    set_continuous_auto_contrast(viewer, layer)
 
     # Built from this plan's dimensions, so it matches by construction (T-E3).
     _mark_layer_shape_validated(shared_data, layer_name, layer)
@@ -1154,7 +1155,7 @@ def _napariUpdateLive_locked(DataStructure, napariViewer, acqstate, core, image_
             # for this path without paying a full min/max scan every frame
             # (bench_live_display measured that as ~25-30% of steady-state
             # frame time at 512-2048px).
-            layer._keep_auto_contrast = True #type:ignore
+            set_continuous_auto_contrast(napariViewer, layer)
             _get_contrast_frame_counters(shared_data)[layerName] = 0
             napariViewer.reset_view()
         #Else if the layer already exists, replace it!

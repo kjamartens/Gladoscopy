@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="380" viewBox="0 0 900 380" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="900" height="380" fill="#ffffff"/>
+  <text x="20" y="32" font-size="17" font-weight="bold" fill="#c53030">Before: AIM held frames back</text>
+  <rect x="20" y="50" width="170" height="56" rx="6" fill="#ebf4ff" stroke="#2b6cb0"/>
+  <text x="105" y="74" font-size="14" text-anchor="middle" fill="#1a202c">frame f (locs)</text>
+  <text x="105" y="94" font-size="13" text-anchor="middle" fill="#4a5568">AIM thread: tracker.add</text>
+  <rect x="250" y="50" width="250" height="56" rx="6" fill="#fff5f5" stroke="#c53030"/>
+  <text x="375" y="74" font-size="14" text-anchor="middle" fill="#1a202c">_frc_hold until</text>
+  <text x="375" y="94" font-size="13" text-anchor="middle" fill="#4a5568">f &lt;= committed_frame (2 segments)</text>
+  <rect x="560" y="50" width="160" height="56" rx="6" fill="#fff5f5" stroke="#c53030"/>
+  <text x="640" y="74" font-size="14" text-anchor="middle" fill="#1a202c">shape unknown?</text>
+  <text x="640" y="94" font-size="13" text-anchor="middle" fill="#c53030">frames dropped</text>
+  <rect x="760" y="50" width="120" height="56" rx="6" fill="#f7fafc" stroke="#718096"/>
+  <text x="820" y="74" font-size="14" text-anchor="middle" fill="#1a202c">NeNA/FRC</text>
+  <text x="820" y="94" font-size="13" text-anchor="middle" fill="#4a5568">final drift</text>
+  <line x1="190" y1="78" x2="242" y2="78" stroke="#4a5568" stroke-width="2"/><polygon points="250,78 240,73 240,83" fill="#4a5568"/>
+  <line x1="500" y1="78" x2="552" y2="78" stroke="#4a5568" stroke-width="2"/><polygon points="560,78 550,73 550,83" fill="#4a5568"/>
+  <line x1="720" y1="78" x2="752" y2="78" stroke="#4a5568" stroke-width="2"/><polygon points="760,78 750,73 750,83" fill="#4a5568"/>
+  <text x="20" y="136" font-size="14" fill="#c53030">Readout: "collecting (0/0 frames)" until AIM had scored two segments, or for good if frames were dropped.</text>
+
+  <text x="20" y="196" font-size="17" font-weight="bold" fill="#2f855a">After: every frame at once, AIM improves it when it can</text>
+  <rect x="20" y="214" width="170" height="56" rx="6" fill="#ebf4ff" stroke="#2b6cb0"/>
+  <text x="105" y="238" font-size="14" text-anchor="middle" fill="#1a202c">frame f (locs)</text>
+  <text x="105" y="258" font-size="13" text-anchor="middle" fill="#4a5568">AIM thread: tracker.add</text>
+  <rect x="250" y="214" width="290" height="56" rx="6" fill="#f0fff4" stroke="#2f855a"/>
+  <text x="395" y="238" font-size="14" text-anchor="middle" fill="#1a202c">subtract drift_at(f) as it is now</text>
+  <text x="395" y="258" font-size="13" text-anchor="middle" fill="#4a5568">zero until a segment matched = raw</text>
+  <rect x="600" y="214" width="280" height="56" rx="6" fill="#f0fff4" stroke="#2f855a"/>
+  <text x="740" y="238" font-size="14" text-anchor="middle" fill="#1a202c">NeNA/FRC (_queue_precision)</text>
+  <text x="740" y="258" font-size="13" text-anchor="middle" fill="#4a5568">never revised later (additive)</text>
+  <line x1="190" y1="242" x2="242" y2="242" stroke="#4a5568" stroke-width="2"/><polygon points="250,242 240,237 240,247" fill="#4a5568"/>
+  <line x1="540" y1="242" x2="592" y2="242" stroke="#4a5568" stroke-width="2"/><polygon points="600,242 590,237 590,247" fill="#4a5568"/>
+  <rect x="250" y="300" width="290" height="50" rx="6" fill="#fffaf0" stroke="#b7791f"/>
+  <text x="395" y="322" font-size="14" text-anchor="middle" fill="#1a202c">no frame size yet: kept in _frc_hold</text>
+  <text x="395" y="341" font-size="13" text-anchor="middle" fill="#b7791f">state "no frame size", not dropped</text>
+  <line x1="395" y1="270" x2="395" y2="292" stroke="#b7791f" stroke-width="2" stroke-dasharray="4 3"/><polygon points="395,300 390,290 400,290" fill="#b7791f"/>
+</svg>

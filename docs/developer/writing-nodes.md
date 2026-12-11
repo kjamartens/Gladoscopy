@@ -264,6 +264,43 @@ often than the analysis. Pass state between them through `self` (and list it in
 `napariLayer['My node: render'].data = ...`. `pSMLM_live.py` is the full example: the analysed
 frame, its localisations, and a super-resolution render placed to the right.
 
+Because `visualise()` runs less often than `run()`, it does **not** see every analysed frame. A
+node that must accumulate over all of them in the Glados process (an SR render, a drift trace) can
+define `snapshot_received(self, state, metadata)`: it is called in the Glados process once per
+analysed frame with that frame's `__snapshot_attrs__` values, whether or not the frame is drawn.
+It runs on an analysis thread, not the GUI thread, so it must not touch napari, and anything it
+shares with `visualise()` needs a lock. `pSMLM_live.py` feeds its SR render (and its AIM drift
+correction) this way.
+
+### Dropdowns, conditional parameters and help
+
+A kwarg can be a dropdown, can show only while another kwarg has a given value, and can make the
+Controls dock restart a running analysis when it changes:
+
+```python
+{"name": "srRender", "description": "Build an SR render", "default": True, "type": bool,
+ "restart_on_change": True},
+{"name": "srSigma", "description": "Spot width", "default": 1.0, "type": float,
+ "visible_if": {"srRender": True}},
+{"name": "detection", "description": "Spot finder", "default": "B-spline wavelet", "type": str,
+ "choices": ["B-spline wavelet", "Raw threshold"]},
+{"name": "stdmultRaw", "description": "Raw threshold", "default": 2.0, "type": float,
+ "visible_if": {"detection": "Raw threshold"}},
+```
+
+`visible_if` may also be a list of such dicts, meaning *any one of them*:
+`"visible_if": [{"nenaFrc": True}, {"aimDrift": True}]`.
+
+Use `restart_on_change` for kwargs your `__init__` or `visualise_init()` reads (for example a
+switch that adds a layer), since those only take effect when the node starts. Hidden kwargs are
+still passed to the node with their values. Details:
+[Node parameters, section 5](rt-analysis-parameters.md#5-dropdowns-and-conditional-parameters).
+
+The **Help** button of the Controls dock's RT section shows `<Module>.<Function>.md` or
+`<Module>.md` from the folder of the node's `.py` (Markdown, relative image links work), and
+otherwise an About page built from `display_name`, `help_string` and the kwarg descriptions.
+`Real_Time_Analysis/pSMLM_live.md` is an example.
+
 ### Influencing the acquisition
 
 `Real_Time_Analysis/EndAtFrame.py` stops an acquisition at a given frame. It declares

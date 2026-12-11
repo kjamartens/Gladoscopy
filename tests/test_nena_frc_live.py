@@ -1,5 +1,5 @@
 """IncrementalNeNAFRC (exploration_nena_frc/nena_frc_live.py), the estimator behind
-pSMLM_live_precision's NeNA / FRC readout."""
+pSMLM_live's NeNA / FRC readout (nenaFrc on)."""
 import numpy as np
 import pytest
 
