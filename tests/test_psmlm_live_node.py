@@ -119,6 +119,76 @@ def test_run_finds_the_planted_spots(node, frame):
     assert len(node.SMLMlocs) == 2
 
 
+def _gradient_frame_with_spots(seed=0):
+    """Vignetted background (20 -> 400 photons/px across the field) plus Poisson noise,
+    with spots on both the dark and the bright side."""
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:128, 0:128]
+    bg = 20 + 380 * np.exp(-(((xx - 120) / 60.0) ** 2 + ((yy - 64) / 80.0) ** 2))
+    spots = [(30, 15), (90, 20), (64, 40), (30, 100), (64, 110), (100, 95)]
+    img = bg.copy()
+    for y, x in spots:
+        img += 1000 / (2 * np.pi * 1.3 ** 2) * np.exp(
+            -((yy - y) ** 2 + (xx - x) ** 2) / (2 * 1.3 ** 2))
+    return rng.poisson(img).astype(float) + 100, spots
+
+
+def test_detection_ignores_a_varying_background(node):
+    """A global threshold on the raw frame missed every dark-side spot and flooded
+    the bright side; the B-spline wavelet detection finds every spot on either side,
+    with at most the odd noise peak (1.25 std lets a few through by design)."""
+    from glados_pycromanager.AutonomousMicroscopy.Real_Time_Analysis.pSMLM import (
+        getLocalPeaks_rawIm)
+    for seed in range(3):
+        image, spots = _gradient_frame_with_spots(seed)
+        node.run(image, {'Axes': {'time': seed}}, None, None, ROIradius=3, stdmult=1.25)
+        found = node.SMLMlocs[:, ::-1]  # (x, y) -> (row, col)
+        assert len(found) <= len(spots) + 2
+        for spot in spots:
+            assert np.min(np.hypot(*(found - spot).T)) < 1.0
+        # The detector it replaced, on the same frame: nothing on the dark side.
+        old = getLocalPeaks_rawIm(image, 3, stdmult=2)
+        assert not np.any(old[:, 1] < 50)
+
+
+def test_stdmult_is_a_float_defaulting_to_1_25():
+    from glados_pycromanager.autonomous.registry import get_metadata
+    for name in ('pSMLM_live', 'pSMLM_live_precision'):
+        entry = get_metadata(name)[name]
+        (stdmult,) = [k for k in entry['optional_kwargs'] if k['name'] == 'stdmult']
+        assert stdmult['type'] is float
+        assert stdmult['default'] == 1.25
+
+
+def test_the_nena_frc_node_detects_with_the_bspline_too():
+    """pSMLM_live_precision gets its localizations from pSMLM_live.run()."""
+    from glados_pycromanager.AutonomousMicroscopy.Real_Time_Analysis.pSMLM_live_precision import (
+        pSMLM_live_precision)
+    node = pSMLM_live_precision(None)
+    image, spots = _gradient_frame_with_spots(0)
+    node.run(image, {'Axes': {'time': 0}}, None, None, ROIradius=3, stdmult=1.25)
+    found = node.SMLMlocs[:, ::-1]
+    assert len(spots) <= len(found) <= len(spots) + 2
+    for spot in spots:
+        assert np.min(np.hypot(*(found - spot).T)) < 1.0
+    node.end(None)
+
+
+def test_a_fractional_stdmult_is_not_truncated(node, frame, monkeypatch):
+    """int(1.9) would be 1: a much lower threshold, so more detections on noise."""
+    import glados_pycromanager.AutonomousMicroscopy.Real_Time_Analysis.pSMLM_live as live
+    seen = []
+    real = live.getLocalPeaks_bspline
+
+    def spy(im, radius, stdmult):
+        seen.append(stdmult)
+        return real(im, radius, stdmult=stdmult)
+
+    monkeypatch.setattr(live, 'getLocalPeaks_bspline', spy)
+    node.run(frame, {'Axes': {'time': 0}}, None, None, ROIradius=3, stdmult=1.9)
+    assert seen == [1.9]
+
+
 def test_run_survives_a_frame_with_nothing_in_it(node):
     node.run(np.zeros((32, 32)), {'Axes': {'time': 0}}, None, None,
              ROIradius=3, stdmult=2)

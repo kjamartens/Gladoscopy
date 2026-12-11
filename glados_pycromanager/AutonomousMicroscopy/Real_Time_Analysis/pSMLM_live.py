@@ -58,7 +58,7 @@ import numpy as np
 
 from glados_pycromanager.autonomous.registry import register
 
-from .pSMLM import getLocalizationList, getLocalPeaks_rawIm
+from .pSMLM import getLocalizationList, getLocalPeaks_bspline
 
 #: Linear upsampling factor of the super-resolution render.
 SR_UPSAMPLING = 10
@@ -97,8 +97,9 @@ def __function_metadata__():
             ],
             "optional_kwargs": [
                 {"name": "stdmult",
-                 "description": "Detection threshold, in standard deviations",
-                 "default": 2, "type": int},
+                 "description": ("Detection threshold: B-spline wavelet plane F2 "
+                                 "above this many std of plane F1"),
+                 "default": 1.25, "type": float},
                 {"name": "srSigma",
                  "description": "Gaussian width (SR px) stamped per localization",
                  "default": 1.0, "type": float},
@@ -204,8 +205,10 @@ class pSMLM_live:
                            col - radius:col + radius + 1] += self._kernel
 
     def run(self, image, metadata, shared_data, core, **kwargs):
-        peaks = getLocalPeaks_rawIm(image, int(kwargs['ROIradius']),
-                                    stdmult=int(kwargs.get('stdmult', 2)))
+        # B-spline wavelet detection: a global threshold on the raw frame found
+        # nothing on the dark side of a vignetted field and floods the bright side.
+        peaks = getLocalPeaks_bspline(image, int(kwargs['ROIradius']),
+                                      stdmult=float(kwargs.get('stdmult', 1.25)))
         locs = getLocalizationList(peaks, image, int(kwargs['ROIradius']))
         # The only thing that crosses the process boundary, and the only thing
         # retained per frame for replay.

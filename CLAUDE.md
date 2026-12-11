@@ -1392,7 +1392,11 @@ the benchmark's sweep before changing any. Since then the live default deviates 
 in two FRC-only ways: Gaussian curve smoothing (`frc_smoothing='websmlm'` restores 1-2-1) and
 blink merging (`frc_merge_nm=10`, chains of consecutive-frame locs -> mean position, reusing
 the NeNA NN search; 0 disables; open chains wait for `finalize()`) — on the test file FRC
-goes 24.4 (webSMLM) -> 23.1 (smoothing) -> ~30 nm (merging). **RT node:**
+goes 24.4 (webSMLM) -> 23.1 (smoothing) -> ~30 nm (merging). The NeNA histogram range
+(webSMLM: max(20, 4·p25)) is **capped at `r_max`** (150 nm, the only distances stored;
+`nena_range_capped`): sparse data whose p25 lies beyond r_max used to raise "25th-percentile
+NN distance exceeds r_max", which also lost the FRC readout (2026-12-11,
+`tests/test_nena_frc_live.py`). **RT node:**
 `Real_Time_Analysis/pSMLM_live_precision.py` subclasses `pSMLM_live` and adds a text-overlay
 layer (one constant point + napari `text`, so the count never changes) with NeNA, FRC and the
 stop flag `n_locs > 2.71/(M*3*pi)/NeNA_um^2*w*h`. `run()` only buffers locs (px -> nm via
@@ -2055,7 +2059,13 @@ Tests: `tests/test_rt_history.py`, `tests/test_rt_replay_recording.py`,
 
 **`pSMLM_live` is the reference node for both features above**
 (`Real_Time_Analysis/pSMLM_live.py`): three layers - the frame its own `run()`
-analysed, its localizations, and an SR render placed `'right'`. **The SR panel is
+analysed, its localizations, and an SR render placed `'right'`. **Detection is
+`pSMLM.getLocalPeaks_bspline`** (2026-12-11; also used by `pSMLM_live_precision`):
+local maxima of B-spline wavelet plane F2 above `stdmult` (float, default 1.25) x
+std(F1), as ThunderSTORM does. The old `getLocalPeaks_rawIm` (raw frame,
+median + k·std, still used by `pSMLM`/`pSMLM_image`) finds nothing on the dark side of
+a vignetted field. The phasor fit still subtracts no background, so on a sloped
+background positions shift ~0.5 px toward the bright side. **The SR panel is
 refreshed on a `SR_REFRESH_INTERVAL_S` (0.5 s) timer, not per frame, and refreshed
 *in place***: at 256x256 the canvas is 26 MB (200x a camera frame), and the
 `_sr_version` guard alone never held during an acquisition because `_sr_version` is

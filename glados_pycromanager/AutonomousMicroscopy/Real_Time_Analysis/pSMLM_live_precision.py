@@ -89,8 +89,9 @@ def __function_metadata__():
             ],
             "optional_kwargs": [
                 {"name": "stdmult",
-                 "description": "Detection threshold, in standard deviations",
-                 "default": 2, "type": int},
+                 "description": ("Detection threshold: B-spline wavelet plane F2 "
+                                 "above this many std of plane F1"),
+                 "default": 1.25, "type": float},
                 {"name": "srSigma",
                  "description": "Gaussian width (SR px) stamped per localization",
                  "default": 1.0, "type": float},
